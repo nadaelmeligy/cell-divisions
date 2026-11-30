@@ -1,0 +1,5 @@
+# Fold generated experiment output in GitHub diffs.
+experiments/**/results/*.csv linguist-generated=true
+experiments/**/results/*.png linguist-generated=true
+experiments/contact_sweep/results/log_*.txt linguist-generated=true
+experiments/ecm_connectivity/inputs/**/ECM_generation.log linguist-generated=true
