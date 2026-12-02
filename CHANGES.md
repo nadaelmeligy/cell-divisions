@@ -1,7 +1,7 @@
 # Changes in the organoid-growth branch
 
-Changes relative to `upstream/main`. With the original `conf` options the engine behaves as before:
-every new feature is switched on by a new `conf` line (`run_growth.py` writes those lines).
+Changes relative to `upstream/main`. With the original `conf` options the engine behaves as before, apart from the force-balance fix
+below: every new feature is switched on by a new `conf` line (`run_growth.py` writes those lines).
 
 ## Build
 
@@ -41,6 +41,11 @@ Restarts and output:
 Fixes:
 - The ECM file check in `InitializeAll` tested the cell file instead of the ECM file.
 - A shrinking linker rest length could drop below its floor `l1`.
+- Force balance: the volume and surface forces of a medium cell skipped the corners touched by three
+  or more real cells (`EMPTY CELL CHECK` in `Energy/Volume.cpp` and `Energy/Interface.cpp`), so
+  they had no reaction and added up to a net force (about 1% of each term on a grown organoid).
+  Medium cells now push on all their corners and every force term sums to zero. This changes
+  results: the medium also pushes on those corners.
 
 ## Python
 
@@ -86,8 +91,5 @@ One folder per question in `experiments/`, each with a README:
 
 ## Known issues (not changed)
 
-- The medium (empty-cell) forces skip organoid surface vertices of type >= 3 (`EMPTY CELL CHECK` in
-  `Energy/Volume.cpp` and `Energy/Interface.cpp`), so they do not balance and give the organoid
-  small net kicks.
 - The contact force on a cell face is spread over its corners in a way that can add a small torque
   on irregular faces.

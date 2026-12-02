@@ -210,27 +210,10 @@ int Volume::updatePolygonForces(Cell *cell, Polygon *polygon) {
         // update volumeForces
         Vertex * v0 = polygon->vertices_[i];
         Vertex * v1 = polygon->vertices_[j];
-        //**EMPTY CELL CHECK**//
-        if (cell->type_ == 0) {
-            if (v0->type_ < 3) {
-                for (int m = 0; m < 3; m++) {
-                    v0->volumeForce_[m] = v0->volumeForce_[m] + 1.0/3.0*pressure*interface[m];
-                }
-            }
-            if (v1->type_ < 3) {
-                for (int m = 0; m < 3; m++) {
-                    v1->volumeForce_[m] = v1->volumeForce_[m] + 1.0/3.0*pressure*interface[m];
-                }
-            }
-            for (int m = 0; m < 3; m++) {
-                polygon->volumeForce_[m] = polygon->volumeForce_[m] + 1.0/3.0*pressure*interface[m];
-            }
-        } else {
-            for (int m = 0; m < 3; m++) {
-                v0->volumeForce_[m] = v0->volumeForce_[m] + 1.0 / 3.0 * pressure * interface[m];
-                v1->volumeForce_[m] = v1->volumeForce_[m] + 1.0 / 3.0 * pressure * interface[m];
-                polygon->volumeForce_[m] = polygon->volumeForce_[m] + 1.0 / 3.0 * pressure * interface[m];
-            }
+        for (int m = 0; m < 3; m++) {
+            v0->volumeForce_[m] = v0->volumeForce_[m] + 1.0 / 3.0 * pressure * interface[m];
+            v1->volumeForce_[m] = v1->volumeForce_[m] + 1.0 / 3.0 * pressure * interface[m];
+            polygon->volumeForce_[m] = polygon->volumeForce_[m] + 1.0 / 3.0 * pressure * interface[m];
         }
     }
 
@@ -248,10 +231,6 @@ int Volume::updatePolygonForces(Cell *cell, Polygon *polygon) {
             polygon->centerWeightForceOnEdge(edge, sum_l, polygon->volumeForce_, correction);
         for (int k = 0; k < 2; k++) {
             Vertex * vertex = edge->vertices_[k];
-            //**EMPTY CELL CHECK**//
-            if (cell->type_ == 0 && vertex->type_ >= 3) {
-                continue;
-            }
             for (int m = 0; m < 3; m++) {
                 vertex->volumeForce_[m] += 0.5 * weight * polygon->volumeForce_[m];
                 if (run_->exactFaceCenterForces_)

@@ -116,39 +116,24 @@ int Interface::updatePolygonForces(Polygon *polygon) {
         Fcv1[1] = nv[0]*cv[1][2] - cv[1][0]*nv[2];
         Fcv1[2] = cv[1][0]*nv[1] - nv[0]*cv[1][1];
         // update interfaceForces
-        //**EMPTY CELL CHECK**//
         if (polygon->type_ == 0) {
-            if (edge->vertices_[0]->type_ < 3) {
-                for (int m = 0; m < 3; m++) {
-                    edge->vertices_[0]->interfaceForce_[m] = edge->vertices_[0]->interfaceForce_[m] + 0.5*polygon->emptyTension_*(Fcv0[m]+Fvv[m]);
-                }
-            }
-            if (edge->vertices_[1]->type_ < 3) {
-                for (int m = 0; m < 3; m++) {
-                    edge->vertices_[1]->interfaceForce_[m] = edge->vertices_[1]->interfaceForce_[m] + 0.5*polygon->emptyTension_*(Fcv1[m]+Fvv[m]);
-                }
+            for (int m = 0; m < 3; m++) {
+                edge->vertices_[0]->interfaceForce_[m] = edge->vertices_[0]->interfaceForce_[m] +
+                                                         0.5 * polygon->emptyTension_ * (Fcv0[m] + Fvv[m]);
+                edge->vertices_[1]->interfaceForce_[m] = edge->vertices_[1]->interfaceForce_[m] +
+                                                         0.5 * polygon->emptyTension_ * (Fcv1[m] + Fvv[m]);
             }
             for (int m = 0; m < 3; m++) {
                 polygon->interfaceEmptyForce_[m] = polygon->interfaceEmptyForce_[m] + 0.5*polygon->emptyTension_*(Fcv0[m]+Fcv1[m]);
             }
         } else if (polygon->type_ == 2) {
-            if (edge->vertices_[0]->type_ < 3) {
-                for (int m = 0; m < 3; m++) {
-                    edge->vertices_[0]->interfaceForce_[m] = edge->vertices_[0]->interfaceForce_[m] + 0.5*(polygon->tension_+polygon->emptyTension_)*(Fcv0[m]+Fvv[m]);
-                }
-            } else {
-                for (int m = 0; m < 3; m++) {
-                    edge->vertices_[0]->interfaceForce_[m] = edge->vertices_[0]->interfaceForce_[m] + 0.5*polygon->tension_*(Fcv0[m]+Fvv[m]);
-                }
-            }
-            if (edge->vertices_[1]->type_ < 3) {
-                for (int m = 0; m < 3; m++) {
-                    edge->vertices_[1]->interfaceForce_[m] = edge->vertices_[1]->interfaceForce_[m] + 0.5*(polygon->tension_+polygon->emptyTension_)*(Fcv1[m]+Fvv[m]);
-                }
-            } else {
-                for (int m = 0; m < 3; m++) {
-                    edge->vertices_[1]->interfaceForce_[m] = edge->vertices_[1]->interfaceForce_[m] + 0.5*polygon->tension_*(Fcv1[m]+Fvv[m]);
-                }
+            for (int m = 0; m < 3; m++) {
+                edge->vertices_[0]->interfaceForce_[m] =
+                    edge->vertices_[0]->interfaceForce_[m] +
+                    0.5 * (polygon->tension_ + polygon->emptyTension_) * (Fcv0[m] + Fvv[m]);
+                edge->vertices_[1]->interfaceForce_[m] =
+                    edge->vertices_[1]->interfaceForce_[m] +
+                    0.5 * (polygon->tension_ + polygon->emptyTension_) * (Fcv1[m] + Fvv[m]);
             }
             for (int m = 0; m < 3; m++) {
                 polygon->interfaceForce_[m] = polygon->interfaceForce_[m] + 0.5*polygon->tension_*(Fcv0[m]+Fcv1[m]);
@@ -184,29 +169,22 @@ int Interface::updatePolygonForces(Polygon *polygon) {
         for (int k = 0; k < 2; k++) {
             Vertex * vertex = edge->vertices_[k];
             double sign = k == 0 ? -1. : 1.;
-            //**EMPTY CELL CHECK**//
             if (polygon->type_ == 0) {
-                if (vertex->type_ < 3) {
-                    for (int m = 0; m < 3; m++) {
-                        vertex->interfaceForce_[m] =
-                                vertex->interfaceForce_[m] + 0.5 * weight * polygon->interfaceEmptyForce_[m];
-                        if (run_->exactFaceCenterForces_)
-                            vertex->interfaceForce_[m] += sign * emptyCorrection[m];
-                    }
+                for (int m = 0; m < 3; m++) {
+                    vertex->interfaceForce_[m] =
+                        vertex->interfaceForce_[m] + 0.5 * weight * polygon->interfaceEmptyForce_[m];
+                    if (run_->exactFaceCenterForces_)
+                        vertex->interfaceForce_[m] += sign * emptyCorrection[m];
                 }
             } else if (polygon->type_ == 2) {
                 for (int m = 0; m < 3; m++) {
                     vertex->interfaceForce_[m] += 0.5 * weight * polygon->interfaceForce_[m];
                     if (run_->exactFaceCenterForces_)
                         vertex->interfaceForce_[m] += sign * correction[m];
-                }
-                if (vertex->type_ < 3) {
-                    for (int m = 0; m < 3; m++) {
-                        vertex->interfaceForce_[m] =
-                                vertex->interfaceForce_[m] + 0.5 * weight * polygon->interfaceEmptyForce_[m];
-                        if (run_->exactFaceCenterForces_)
-                            vertex->interfaceForce_[m] += sign * emptyCorrection[m];
-                    }
+                    vertex->interfaceForce_[m] =
+                        vertex->interfaceForce_[m] + 0.5 * weight * polygon->interfaceEmptyForce_[m];
+                    if (run_->exactFaceCenterForces_)
+                        vertex->interfaceForce_[m] += sign * emptyCorrection[m];
                 }
             } else {
                 for (int m = 0; m < 3; m++) {
