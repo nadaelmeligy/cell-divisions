@@ -77,6 +77,8 @@ CONFIG = dict(
     segment=1,  # time units per engine run (whole number, same reason)
     dt=0.005,  # engine time step
     dtr=0.05,  # interval between neighbor-swap checks
+    medium_kv=None,  # volume stiffness of the medium cells; None = engine default 10
+    medium_ks=None,  # area stiffness of the medium cells; None = engine default 1
     reconnect_origin=None,
     engine_seed=None,
     validate_topology=True,
@@ -199,6 +201,9 @@ def write_conf(folder, cfg, t0, t1, *, runtime_options=False):
         lines.append("face_center_forces exact")
     if cfg.get("link_rest", "fixed") == "attach":
         lines.append("link_rest attach")  # passive linkers
+    for key in ("medium_kv", "medium_ks"):
+        if cfg.get(key) is not None:
+            lines.append(f"{key} {cfg[key]:.17g}")
     (folder / "conf").write_text("\n".join(lines) + "\n")
 
 
@@ -547,12 +552,27 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
         timeout=10,
     )
     features = probe.stdout.strip() if probe.returncode == 0 else ""
-    # v2: passive linkers; v3: several linkers per ECM node
-    runtime_options = features in ("tvm-runtime-v1", "tvm-runtime-v2", "tvm-runtime-v3")
-    passive_ok = features in ("tvm-runtime-v2", "tvm-runtime-v3")
+    # v2: passive linkers; v3: several linkers per ECM node; v4: medium_kv and medium_ks
+    runtime_options = features in (
+        "tvm-runtime-v1",
+        "tvm-runtime-v2",
+        "tvm-runtime-v3",
+        "tvm-runtime-v4",
+    )
+    passive_ok = features in ("tvm-runtime-v2", "tvm-runtime-v3", "tvm-runtime-v4")
+    if (
+        cfg.get("medium_kv") is not None or cfg.get("medium_ks") is not None
+    ) and features != "tvm-runtime-v4":
+        sys.exit(
+            f"--medium-kv and --medium-ks need an engine with tvm-runtime-v4; "
+            f"{engine} reports {features or 'nothing'}"
+        )
     if cfg.get("link_rest", "fixed") == "attach" and not passive_ok:
         sys.exit("This TVM binary does not support --link-rest attach (rebuild with ./compile.sh)")
-    if cfg.get("link_node_capacity", 1) > 1 and features != "tvm-runtime-v3":
+    if cfg.get("link_node_capacity", 1) > 1 and features not in (
+        "tvm-runtime-v3",
+        "tvm-runtime-v4",
+    ):
         # an older engine would silently drop the 2nd and 3rd linker on a node (Run::loadLinks)
         sys.exit(
             "This TVM binary keeps only one linker per ECM node: rebuild with ./compile.sh "
@@ -845,6 +865,12 @@ if __name__ == "__main__":
         "--engine-seed", type=int, help="start a new mechanical noise stream with this seed"
     )
     ap.add_argument(
+        "--medium-kv", type=float, help="volume stiffness of the medium cells (engine default 10)"
+    )
+    ap.add_argument(
+        "--medium-ks", type=float, help="area stiffness of the medium cells (engine default 1)"
+    )
+    ap.add_argument(
         "--validate-topology",
         action=argparse.BooleanOptionalAction,
         default=None,
@@ -967,6 +993,8 @@ if __name__ == "__main__":
         "link_rest",
         "division",
         "link_node_capacity",
+        "medium_kv",
+        "medium_ks",
     ):
         if getattr(a, k) is not None:
             cfg[k] = getattr(a, k)

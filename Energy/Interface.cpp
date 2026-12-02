@@ -42,6 +42,7 @@ Interface::Interface(Run * run) {
     run_ = run;
     energy_ = 0.;
     empty_cell_s0_ = 5.6;
+    empty_cell_ks_ = 1.0;
 }
 
 int     Interface::updateForces() {
@@ -215,7 +216,7 @@ int Interface::updateTension() {
         //**EMPTY CELL CHECK**//
         if (cell->type_ == 0) {
             for (auto polygon : cell->polygons_) {
-                polygon->emptyTension_ += 2.0 * (s - empty_cell_s0_);
+                polygon->emptyTension_ += 2.0 * empty_cell_ks_ * (s - empty_cell_s0_);
             }
         } else {
             for (auto polygon: cell->polygons_) {

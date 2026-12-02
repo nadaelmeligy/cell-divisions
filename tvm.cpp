@@ -48,7 +48,7 @@ int     LoadConf(string filename, Run *);
 int main(int argc, char *argv[]) {
     // print the version of the conf options this binary accepts
     if (argc > 1 && string(argv[1]) == "--runtime-features") {
-        cout << "tvm-runtime-v3\n";
+        cout << "tvm-runtime-v4\n";
         return 0;
     }
     string spheroid_filename = "sample.topo";
@@ -646,6 +646,22 @@ int LoadConf(string filename, Run * run) {
             }
             kv_written = 1;
             cout << "Average real cell kv: " << avg_kv << endl;
+        } else if (tokens[0] == "medium_kv") {
+            // volume stiffness of the medium cells (default 10)
+            if (tokens.size() != 2) {
+                cerr << "conf file error: medium_kv takes one number" << endl;
+                exit(1);
+            }
+            run->volume_->empty_cell_kv_ = atof(tokens[1].c_str());
+            cout << "Medium cell kv: " << run->volume_->empty_cell_kv_ << endl;
+        } else if (tokens[0] == "medium_ks") {
+            // area stiffness of the medium cells (default 1)
+            if (tokens.size() != 2) {
+                cerr << "conf file error: medium_ks takes one number" << endl;
+                exit(1);
+            }
+            run->interface_->empty_cell_ks_ = atof(tokens[1].c_str());
+            cout << "Medium cell ks: " << run->interface_->empty_cell_ks_ << endl;
         } else if (tokens[0] == "fiber") {
             // fiber ks l0 kb [bendForm]
             if (tokens.size() == 5) {

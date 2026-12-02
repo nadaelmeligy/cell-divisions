@@ -28,6 +28,8 @@ New options, each off unless given in `conf`:
 | `dtr T`, `reconnect_origin T` | Neighbor-swap checks every `dtr` from a fixed origin, so a run cut into segments checks at the same times as one long run. |
 | `validate_topology on` | Checks the mesh at start-up and every proposed swap (closed faces and cells, positive volumes, volume conserved). A failing swap is undone and counted in `run_summary.txt`. |
 | `dump topo P` | Writes the topology files only, no VTK. |
+| `medium_kv K` | Volume stiffness of the medium cells around the organoid. Without it the engine keeps 10. |
+| `medium_ks K` | Area stiffness of the medium cells, E = K (S - S0)^2. Without it the engine keeps 1. |
 
 Restarts and output:
 - `links.input` is read back (`Run::loadLinks`), so linkers survive a restart (they used to be

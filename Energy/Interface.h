@@ -33,6 +33,7 @@ public:
     double energy_;
     double kL_;     // linear interface tension with empty cells
     double empty_cell_s0_;
+    double empty_cell_ks_;  // area stiffness of empty cells
     explicit Interface(Run *);
 
     int updateForces();
