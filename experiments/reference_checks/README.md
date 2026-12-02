@@ -28,5 +28,5 @@ python3 experiments/reference_checks/check_contact_grid.py BASE_TVM build/tvm [R
 | `face_center_gradient_check.cpp`, `contact_link_check.cpp` | finite-difference checks of the exact face-center forces, and small contact and linker force cases |
 
 **Result.** All checks pass. The division and contact checks use the saved states of
-`runs/tao_all_on_p1_s7`; on those, 16 cuts at t = 80 take 3.3 s instead of 93 s, and one engine unit
+`runs/contact_and_links/all_forces`; on those, 16 cuts at t = 80 take 3.3 s instead of 93 s, and one engine unit
 16 s instead of 69 s.

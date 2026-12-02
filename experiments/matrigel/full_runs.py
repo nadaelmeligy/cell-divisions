@@ -5,11 +5,11 @@ forces" run of experiments/alignment) in the Matrigel-like mesh gel (make_full_g
 collagen-like gel.
 
 First runs ("full_runs.py old"):
-       runs/tao_all_on_p1_s7        collagen-like fibers (experiments/alignment)
+       runs/contact_and_links/all_forces        collagen-like fibers (experiments/alignment)
        runs/mg_mesh_ks10_p1_s7      Matrigel-like mesh, strand stiffness ks = 10 (as the fibers)
        runs/mg_mesh_ks4.5_p1_s7     Matrigel-like mesh, ks = 4.5
-Reruns (default): runs/v3_collagen_all_on, v3_mesh_ks10_m3, v3_mesh_ks2_m3, v3_collagen_nolink and
-       v3_mesh_ks10_nolink (3 linkers per mesh node; nolink = --link-ks 0)
+Reruns (default): runs/gel_type/collagen, gel_type/matrigel, gel_type/matrigel_soft, gel_type/collagen_no_links and
+       gel_type/matrigel_no_links (3 linkers per mesh node; nolink = --link-ks 0)
 For each run: the alignment S of a fixed set of strands, those whose midpoints start (t = 0) in the
 shell the organoid reaches at t = 40 (radius 3.15 to 5.15 around the starting center), as in
 experiments/alignment; and the number of cells and the mean pressure over time (metrics.csv). Writes
@@ -40,17 +40,17 @@ MESH = "experiments/matrigel/inputs/mesh_p1.0_seed7"
 OLD = len(sys.argv) > 1 and sys.argv[1] == "old"
 if OLD:
     RUNS = {
-        "collagen": ("runs/tao_all_on_p1_s7", COLL),
+        "collagen": ("runs/contact_and_links/all_forces", COLL),
         "mesh_ks10": ("runs/mg_mesh_ks10_p1_s7", MESH),
         "mesh_ks4.5": ("runs/mg_mesh_ks4.5_p1_s7", MESH),
     }
 else:
     RUNS = {
-        "collagen": ("runs/v3_collagen_all_on", COLL),
-        "mesh_ks10": ("runs/v3_mesh_ks10_m3", MESH),
-        "mesh_ks2": ("runs/v3_mesh_ks2_m3", MESH),
-        "collagen_nolink": ("runs/v3_collagen_nolink", COLL),
-        "mesh_ks10_nolink": ("runs/v3_mesh_ks10_nolink", MESH),
+        "collagen": ("runs/gel_type/collagen", COLL),
+        "mesh_ks10": ("runs/gel_type/matrigel", MESH),
+        "mesh_ks2": ("runs/gel_type/matrigel_soft", MESH),
+        "collagen_nolink": ("runs/gel_type/collagen_no_links", COLL),
+        "mesh_ks10_nolink": ("runs/gel_type/matrigel_no_links", MESH),
     }
 R40 = 3.15
 rows = []

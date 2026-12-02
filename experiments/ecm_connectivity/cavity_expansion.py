@@ -33,7 +33,7 @@ just past R_far is not lost); terms of clamped nodes only are constant and dropp
 engine.
 --dynamic V does not minimize: it runs the engine's own dynamics, overdamped dr/dt = mu F (mu = 1,
 explicit Euler, dt = 0.005, as Run.cpp), on the periodic gel around a sphere whose radius grows at
-speed V (0.033 = the organoid's surface speed between t = 80 and 130 in runs/long_ecm_p1.0_s7) from
+speed V (0.033 = the organoid's surface speed between t = 80 and 130 in runs/gel_connectivity/p1.0_seed7) from
 2.6 to 4.9, then holds it for 5 time units; contact as the engine (kw = 50 per unit length, test
 points <= 0.5 apart). This shows how much of the gel's push-back in the engine is drag of the fiber
 nodes rather than elasticity. One row per time unit goes to results/cavity_expansion_dynamic.csv
@@ -715,8 +715,8 @@ if __name__ == "__main__":
         nargs="*",
         default=["p1.0 t=80:3.25", "p1.0 t=130:4.90", "p0.7 t=130:4.98"],
         help="label:R vertical lines; default = organoid surface_radius from "
-        "frames.pkl of ecm_p1.0_s7 (t=80), long_ecm_p1.0_s7 and "
-        "long_ecm_p0.7_s7 (t=130)",
+        "frames.pkl of ecm_p1.0_s7 (t=80), gel_connectivity/p1.0_seed7 and "
+        "gel_connectivity/p0.7_seed7 (t=130)",
     )
     a = ap.parse_args()
     BEND = a.bend  # module-level switch read by Gel.parts (this block runs at module level)

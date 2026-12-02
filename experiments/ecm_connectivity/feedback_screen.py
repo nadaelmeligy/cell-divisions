@@ -55,7 +55,7 @@ except ImportError:  # older scipy
 
 
 RULES = {  # column title: run name pattern ({p} = 1.0 or 0.7)
-    "baseline (P_h = 6)": "long_ecm_p{p}_s7",
+    "baseline (P_h = 6)": "gel_connectivity/p{p}_seed7",
     "pressure-sensitive (P_h = 3)": "fb_ph3_p{p}_s7",
     "cells pull (linkers shrink)": "fb_pull_p{p}_s7",
     "P_h = 3 + cells pull": "fb_ph3pull_p{p}_s7",

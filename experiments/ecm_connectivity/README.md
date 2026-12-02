@@ -52,5 +52,5 @@ organoid; the mirror pairs cancel them.
 
 The gels in `inputs/` were made before `ECM64.py` sorted the loop-cutting step and split the
 middle planes of half gels evenly; regenerating them changes about 3% of the segments.
-`runs/long_ecm_p*_s*` and `runs/half_*_s7` are in `runs/`; the other runs read here
+`runs/gel_connectivity/p*_seed*` and `runs/stiffness_gradient/*` are in `runs/`; the other runs read here
 (`ecm_p*_s*`, `fb_*`, the half gels of seeds 8-10) are archived outside the repository.

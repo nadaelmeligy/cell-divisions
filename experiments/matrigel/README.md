@@ -23,11 +23,11 @@ COMMON="--seed 7 --engine-seed 7 --t-start 0 --t-link 1 --t-end 80 --doubling-ti
   --face-center-forces exact --validate-topology --contact 50 0.2 --link-rules biology --no-movie"
 MESH=experiments/matrigel/inputs/mesh_p1.0_seed7
 FIBERS=experiments/ecm_connectivity/inputs/p1.0_seed7
-python3 run_growth.py --name v3_collagen_all_on  --init-dir $FIBERS $COMMON
-python3 run_growth.py --name v3_collagen_nolink  --init-dir $FIBERS $COMMON --link-ks 0
-python3 run_growth.py --name v3_mesh_ks2_m3      --init-dir $MESH $COMMON --fiber-ks 2 --fiber-kb 0 --link-node-capacity 3
-python3 run_growth.py --name v3_mesh_ks10_m3     --init-dir $MESH $COMMON --fiber-ks 10 --fiber-kb 0 --link-node-capacity 3
-python3 run_growth.py --name v3_mesh_ks10_nolink --init-dir $MESH $COMMON --fiber-ks 10 --fiber-kb 0 --link-ks 0
+python3 run_growth.py --name gel_type/collagen  --init-dir $FIBERS $COMMON
+python3 run_growth.py --name gel_type/collagen_no_links  --init-dir $FIBERS $COMMON --link-ks 0
+python3 run_growth.py --name gel_type/matrigel_soft      --init-dir $MESH $COMMON --fiber-ks 2 --fiber-kb 0 --link-node-capacity 3
+python3 run_growth.py --name gel_type/matrigel     --init-dir $MESH $COMMON --fiber-ks 10 --fiber-kb 0 --link-node-capacity 3
+python3 run_growth.py --name gel_type/matrigel_no_links --init-dir $MESH $COMMON --fiber-ks 10 --fiber-kb 0 --link-ks 0
 python3 experiments/matrigel/full_runs.py            # results/full_runs.csv
 ```
 
@@ -42,11 +42,11 @@ three linkers here (`--link-node-capacity 3`) to keep the binding slots per site
 
 | run | S, same strands | cells | linkers | mean P |
 |---|---:|---:|---:|---:|
-| `v3_collagen_all_on` fibers | -0.48 | 903 | 382 | 2.26 |
-| `v3_mesh_ks2_m3` mesh, ks 2 | -0.48 | 696 | 313 | 2.43 |
-| `v3_mesh_ks10_m3` mesh, ks 10 | -0.27 | 428 | 226 | 3.78 |
-| `v3_collagen_nolink` fibers, no linker force | -0.49 | 993 | - | 2.08 |
-| `v3_mesh_ks10_nolink` mesh ks 10, no linker force | -0.28 | 669 | - | 3.52 |
+| `gel_type/collagen` fibers | -0.48 | 903 | 382 | 2.26 |
+| `gel_type/matrigel_soft` mesh, ks 2 | -0.48 | 696 | 313 | 2.43 |
+| `gel_type/matrigel` mesh, ks 10 | -0.27 | 428 | 226 | 3.78 |
+| `gel_type/collagen_no_links` fibers, no linker force | -0.49 | 993 | - | 2.08 |
+| `gel_type/matrigel_no_links` mesh ks 10, no linker force | -0.28 | 669 | - | 3.52 |
 
 With the push and the linker slots matched, the Matrigel-like mesh flattens exactly as much as the
 fibers. The stiff mesh flattens less with or without linker force, so that difference comes from the
@@ -55,4 +55,4 @@ Matrigel's viscoelasticity and its true pore size are not modeled.
 
 `full_runs.py old` reads the first mesh runs (one linker per node, ks = 10 and 4.5:
 `runs/mg_mesh_ks10_p1_s7`, `runs/mg_mesh_ks4.5_p1_s7`, `results/full_runs_old.csv`); those two runs
-are archived outside the repository. `runs/tao_all_on_p1_s7` and the `v3_*` runs are in `runs/`.
+are archived outside the repository. `runs/contact_and_links/all_forces` and the `gel_type/*` runs are in `runs/`.

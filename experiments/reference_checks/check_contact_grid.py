@@ -1,7 +1,7 @@
 """Check that the grid search in Energy/CellFiberContact.cpp gives the same engine results as the
 original search over every surface triangle.
 
-From the last saved state of a run (default runs/tao_all_on_p1_s7, t = 80, ~930 cells, contact on),
+From the last saved state of a run (default runs/contact_and_links/all_forces, t = 80, ~930 cells, contact on),
 one engine segment of one time unit is run three times in fresh folders:
   base   an engine built from the sources before the change (give its path),
   grid   the new engine (default search),
@@ -80,7 +80,7 @@ def contents(d):
 def main():
     """Run base, grid and brute and compare their output."""
     base, new = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
-    run_dir = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / "runs" / "tao_all_on_p1_s7"
+    run_dir = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / "runs" / "contact_and_links/all_forces"
     seg, t0 = make_segment(run_dir)
     results = {}
     for name, engine, extra in (

@@ -8,8 +8,8 @@ Reads runs/ecm_p<p>_s<seed>/ (made by run_sweep.sh) and writes to results/:
   profiles.png     the same quantities vs distance from the organoid surface, at the last time
   rotation_growth_only.png   fiber rotation counted from t = 10 (after the linkers have attached)
   summary.csv      one row per run: the numbers at the last time
-  feedback_long.png  the runs continued to t = 130 (runs/long_ecm_p1.0_s<seed> vs
-                   runs/long_ecm_p0.7_s<seed>, made with run_growth.py --start-from):
+  feedback_long.png  the runs continued to t = 130 (runs/gel_connectivity/p1.0_seed<seed> vs
+                   runs/gel_connectivity/p0.7_seed<seed>, made with run_growth.py --start-from):
                    p = 1.0 minus p = 0.7 in the same gel, over time
 
 Quantities (see ecm_structure in toolbox/growthViz.py; "near" = within 2 of the organoid
@@ -255,9 +255,9 @@ def long_runs():
     numbers (these runs predate the engine seed, so their thermal noise is not shared), so the
     difference within a gel isolates the effect of p."""
     pairs = []
-    for d in sorted(glob.glob(str(ROOT / "runs/long_ecm_p1.0_s*"))):
-        seed = d.rsplit("_s", 1)[-1]
-        d07 = ROOT / f"runs/long_ecm_p0.7_s{seed}"
+    for d in sorted(glob.glob(str(ROOT / "runs/gel_connectivity/p1.0_seed*"))):
+        seed = d.rsplit("_seed", 1)[-1]
+        d07 = ROOT / f"runs/gel_connectivity/p0.7_seed{seed}"
         if not (os.path.exists(f"{d}/frames.pkl") and (d07 / "frames.pkl").exists()):
             continue
         with open(f"{d}/frames.pkl", "rb") as f:

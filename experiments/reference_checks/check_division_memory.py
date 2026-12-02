@@ -1,7 +1,7 @@
 """Check that run_growth.divide_cells_memory (the in-memory division) makes exactly the same
 divisions as the original run_growth.divide_cells.
 
-For saved tissues of the run tao_all_on_p1_s7 (t = 20, 40, 60, 80), both functions divide the same
+For saved tissues of the run contact_and_links/all_forces (t = 20, 40, 60, 80), both functions divide the same
 mothers with the same random seed, each in its own copy of the folder. The check passes only if
 every file they write (divided_kk.topo) is byte-identical, and the returned file name, number of
 divisions, daughters, new target volumes V0 and the random-number state all agree. The mothers are
@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT))
 from toolbox import growthViz as gv  # noqa: E402
 import run_growth as rg  # noqa: E402
 
-RUN = ROOT / "runs" / "tao_all_on_p1_s7"
+RUN = ROOT / "runs" / "contact_and_links/all_forces"
 
 
 def mothers_for(topo, rng, extra=()):
