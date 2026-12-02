@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------------
- * Copyright 2021-2023 Tao Zhang
+ * Copyright 2026 Nada Elmeligy
  *
  * This file is part of TVM.
  *
@@ -17,8 +17,7 @@
  * You should have received a copy of the GNU General Public License
  * along with TVM. If not, see <https://www.gnu.org/licenses/>.
  *
- * Author: Tao Zhang @ Shanghai Jiao Tong University, zhangtao.scholar@sjtu.edu.cn
- * Coauthor: Jennifer Schwarz @ Syracuse University, jschwarz@physics.syr.edu
+ * Author: Nada Elmeligy @ Syracuse University
  * ---------------------------------------------------------------------------------
  */
 
