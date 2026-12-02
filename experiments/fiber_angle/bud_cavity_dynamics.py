@@ -42,8 +42,9 @@ def evolve(gel, initial, *, bud):
             gel.select_samples(gel.full(x), RADIUS + gel.height)
         _, force_gradient = gel.fun(x)
         if step % interval == 0:
-            data = {row["region"]: row for row in measure(gel, x, "bud" if bud else "round", "+x", step,
-                                                          np.abs(force_gradient).max())}
+            rows = measure(gel, x, "bud" if bud else "round", "+x", step,
+                           np.abs(force_gradient).max())
+            data = {row["region"]: row for row in rows}
             frames.append(gel.full(x))
             heights.append(gel.height)
             loads.append([data[region]["pressure"] for region in ("tip", "flanks")])
@@ -75,10 +76,12 @@ def main(output):
     bud_frames, heights, bud_load = evolve(gel, initial, bud=True)
     _, _, round_load = evolve(gel, initial, bud=False)
     np.testing.assert_allclose(bud_load[0], round_load[0], atol=1e-12)
-    np.savez_compressed(output, times=np.arange(len(heights)) * FRAME_DT, frames=bud_frames, heights=heights,
-                        bud_load=bud_load, round_load=round_load, bonds=gel.bonds, l0=ce.L0)
+    np.savez_compressed(output, times=np.arange(len(heights)) * FRAME_DT, frames=bud_frames,
+                        heights=heights, bud_load=bud_load, round_load=round_load,
+                        bonds=gel.bonds, l0=ce.L0)
     delta_tip, delta_flanks = bud_load[-1] - round_load[-1]
-    print(f"Final changes: tip {delta_tip:+.4f}, flanks {delta_flanks:+.4f}; saved {len(heights)} frames", flush=True)
+    print(f"Final changes: tip {delta_tip:+.4f}, flanks {delta_flanks:+.4f}; "
+          f"saved {len(heights)} frames", flush=True)
 
 
 if __name__ == "__main__":

@@ -221,10 +221,7 @@ class cellDivision:
             del self.sample.polygons_[polygonID]
         for polygonID,polygon in self.sample.polygons_.items():
             rearrangePolygonVerticesFlag = False
-            # CHANGED 2026-11: loop over a copy. Removing items from a list while looping over the
-            # same list makes Python skip the next item, so a second cut edge in the same face could
-            # be missed. (Preventive: on our samples no division came out different.)
-            # Old: for edgeID in polygon.edges_:
+            # loop over a copy: removing items while looping would skip the next edge
             for edgeID in list(polygon.edges_):
                 if edgeID in motherEdgeIDToDaughterEdgeIDs:
                     rearrangePolygonVerticesFlag = True
@@ -240,8 +237,7 @@ class cellDivision:
         self.sample.cells_.update(newCells)
         del self.sample.cells_[cell.id_]
         for cellID,cell in self.sample.cells_.items():
-            # CHANGED 2026-11: loop over a copy, same reason as above. Old: for polygonID in cell.polygons_:
-            for polygonID in list(cell.polygons_):
+            for polygonID in list(cell.polygons_):  # loop over a copy, as above
                 if polygonID in motherPolygonIDToDaughterPolygonIDs:
                     cell.polygons_.remove(polygonID)
                     for daughterPolygonID in motherPolygonIDToDaughterPolygonIDs[polygonID]:

@@ -96,7 +96,8 @@ def check_contact(gel):
     eps = 1e-5
     plus = gel.contact(gel.full(x + eps * direction))[0]
     minus = gel.contact(gel.full(x - eps * direction))[0]
-    np.testing.assert_allclose((plus - minus) / (2 * eps), g[gel.fidx].ravel() @ direction, rtol=1e-6)
+    np.testing.assert_allclose((plus - minus) / (2 * eps), g[gel.fidx].ravel() @ direction,
+                               rtol=1e-6)
     gel.height = 0.0
     print("Contact checks passed: sphere limit and bud force gradient", flush=True)
 
@@ -142,7 +143,8 @@ def main():
         fit = relax(gel, x, 4.8, 0, 1000)
         x = fit.x
         round_states.append((x, float(np.max(np.abs(fit.jac)))))
-        print(f"Round control checkpoint {checkpoint}: max force {round_states[-1][1]:.4g}", flush=True)
+        print(f"Round control checkpoint {checkpoint}: max force {round_states[-1][1]:.4g}",
+              flush=True)
 
     rows = []
     for name, axis in AXES.items():
@@ -159,7 +161,7 @@ def main():
                    if row["axis"] == name and row["shape"] == "round" and row["checkpoint"] == 2}
         load = {row["region"]: row["pressure"] for row in rows[-3:]}
         delta_tip, delta_flank = (load[key] - control[key] for key in ("tip", "flanks"))
-        print(f"{name}: Δ tip={delta_tip:+.4f}, Δ flanks={delta_flank:+.4f}, "
+        print(f"{name}: change tip={delta_tip:+.4f}, change flanks={delta_flank:+.4f}, "
               f"difference={delta_tip - delta_flank:+.4f}", flush=True)
         with OUTPUT.open("w", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=rows[0])

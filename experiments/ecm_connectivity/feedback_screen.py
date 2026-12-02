@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
 """
-feedback_screen.py -- looks for gel -> tissue feedback in runs that differ only in the gel (p = 1.0 vs 0.7,
-same seed) under different cell rules. For every saved time it measures, from runs/<run>/frames.pkl:
+feedback_screen.py -- looks for gel -> tissue feedback in runs that differ only in the gel (p = 1.0
+vs 0.7, same seed) under different cell rules. For every saved time it measures, from
+runs/<run>/frames.pkl:
 
-  P_surf, P_in     mean pressure P = -2 kv (V - V0) of surface cells (a face on the medium) and inner cells
-  grow_surf/in     mean growth factor max(0, 1 - P / P_h) (the growth rate as a fraction of the maximum)
-  rough            area-weighted rms of (r / R - 1) over the surface faces (r = face centre to organoid centre)
-  sh2, sh3, sh4+   rms shape amplitude of spherical-harmonic degree l = 2 (elongation), 3 (three lobes) and
-                   4-8 (bumps), fitted to r / R - 1 over the surface faces. l = 1 (a shift) is left out
-  link_tension     mean linker tension ks (length - rest length), with the engine's rest length at that time
-                   (it shrinks when cells pull; frames.pkl 'link_strain' of older runs is against 1.5)
+  P_surf, P_in     mean pressure P = -2 kv (V - V0) of surface cells (a face on the medium) and
+                   inner cells
+  grow_surf/in     mean growth factor max(0, 1 - P / P_h) (the growth rate as a fraction of the
+                   maximum)
+  rough            area-weighted rms of (r / R - 1) over the surface faces (r = face center to
+                   organoid center)
+  sh2, sh3, sh4+   rms shape amplitude of spherical-harmonic degree l = 2 (elongation), 3 (three
+                   lobes) and 4-8 (bumps), fitted to r / R - 1 over the surface faces. l = 1 (a
+                   shift) is left out
+  link_tension     mean linker tension ks (length - rest length), with the engine's rest length
+                   at that time (it shrinks when cells pull; frames.pkl 'link_strain' of older
+                   runs is against 1.5)
   fiber_stretch    mean |fiber stretch| near the organoid (from frames.pkl)
 
-Writes experiments/ecm_connectivity/results/feedback_screen.png (one column per cell rule, p = 1.0 blue vs
-p = 0.7 red) and feedback_screen.csv (all times, all runs).
+Writes experiments/ecm_connectivity/results/feedback_screen.png (one column per cell rule, p = 1.0
+blue vs p = 0.7 red) and feedback_screen.csv (all times, all runs).
 
     python3 experiments/ecm_connectivity/feedback_screen.py
 """
@@ -92,7 +98,7 @@ def shape(fr):
 
 
 def _parent(d, cfg):
-    """(parent folder, time this run started from it) for a run made with --start-from, else None."""
+    """(parent folder, start time) for a run made with --start-from, else None."""
     if not cfg.get("start_from"):
         return None
     src = Path(cfg["start_from"])
@@ -101,7 +107,7 @@ def _parent(d, cfg):
 
 
 def parent_cfg_at(d, cfg, t):
-    """The config that made the frame at time t (the run's own, or an ancestor's for inherited history)."""
+    """The config that made the frame at time t (the run's own, or an ancestor's)."""
     par = _parent(d, cfg)
     while par is not None and t <= par[1] + 1e-9:
         d = par[0]
@@ -138,8 +144,12 @@ def metrics(run):
         P_h = P_h_of(fr["t"])
         g = lambda P: float(np.mean(np.clip(1 - P / P_h, 0, None))) if len(P) else np.nan
         L = np.asarray(fr["links"])
-        rest = fr.get("link_rest", rg.link_rest_length(parent_cfg_at(d, cfg, fr["t"]), fr["t"], end_of_segment=True))
-        tension = 10.0 * (np.linalg.norm(L[:, 1] - L[:, 0], axis=1) - rest) if len(L) else np.array([])
+        rest = fr.get("link_rest", rg.link_rest_length(parent_cfg_at(d, cfg, fr["t"]), fr["t"],
+                                                       end_of_segment=True))
+        if len(L):
+            tension = 10.0 * (np.linalg.norm(L[:, 1] - L[:, 0], axis=1) - rest)
+        else:
+            tension = np.array([])
         rough, amp = shape(fr)
         rows.append(dict(run=run, t=fr["t"], n_cells=fr["n_cells"], P_h=P_h,
                          P_surf=float(Ps.mean()), P_in=float(Pi.mean()) if len(Pi) else np.nan,
@@ -160,13 +170,16 @@ def main():
                 data[(title, p)] = rows
     if not data:
         sys.exit("no runs found")
-    keys = [("n_cells", "number of cells"), ("P_surf", "surface-cell pressure"), ("P_in", "inner-cell pressure"),
-            ("grow_surf", "surface growth factor 1 - P/P_h"), ("grow_in", "inner growth factor 1 - P/P_h"),
+    keys = [("n_cells", "number of cells"), ("P_surf", "surface-cell pressure"),
+            ("P_in", "inner-cell pressure"),
+            ("grow_surf", "surface growth factor 1 - P/P_h"),
+            ("grow_in", "inner growth factor 1 - P/P_h"),
             ("rough", "surface roughness (rms of r/R - 1)"), ("sh2", "shape: elongation (l = 2)"),
             ("sh4_8", "shape: bumps (l = 4-8)"), ("link_tension", "mean linker tension"),
             ("fiber_stretch", "fiber stretch near the organoid")]
     titles = [t for t in RULES if any((t, p) in data for p in ("1.0", "0.7"))]
-    fig, axes = plt.subplots(len(keys), len(titles), figsize=(4.2 * len(titles), 2.1 * len(keys)), dpi=110,
+    fig, axes = plt.subplots(len(keys), len(titles),
+                             figsize=(4.2 * len(titles), 2.1 * len(keys)), dpi=110,
                              squeeze=False, sharex=True)
     for j, title in enumerate(titles):
         axes[0, j].set_title(title, fontsize=10)
@@ -183,7 +196,8 @@ def main():
                 ax.set_ylabel(lab, fontsize=7)
         axes[-1, j].set_xlabel("time")
     axes[0, 0].legend(fontsize=7)
-    fig.suptitle("Gel 7: p = 1.0 (blue) vs p = 0.7 (red), from t = 80 the cell rule of each column", fontsize=11)
+    fig.suptitle("Gel 7: p = 1.0 (blue) vs p = 0.7 (red), from t = 80 the cell rule of each column",
+                 fontsize=11)
     fig.tight_layout()
     fig.savefig(OUT / "feedback_screen.png")
     plt.close(fig)
@@ -192,11 +206,13 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(allrows[0].keys()))
         w.writeheader()
         w.writerows(allrows)
-    print("rule | p | t | cells | P_surf | P_in | grow_surf | grow_in | rough | sh2 | sh4-8 | link tension")
+    print("rule | p | t | cells | P_surf | P_in | grow_surf | grow_in | rough | sh2 | sh4-8 | "
+          "link tension")
     for (title, p), rows in data.items():
         r = rows[-1]
-        print(f"{title[:28]:28s} | {p} | {r['t']:.0f} | {r['n_cells']} | {r['P_surf']:.2f} | {r['P_in']:.2f} | "
-              f"{r['grow_surf']:.2f} | {r['grow_in']:.2f} | {r['rough']:.3f} | {r['sh2']:.3f} | {r['sh4_8']:.3f} | "
+        print(f"{title[:28]:28s} | {p} | {r['t']:.0f} | {r['n_cells']} | {r['P_surf']:.2f} | "
+              f"{r['P_in']:.2f} | {r['grow_surf']:.2f} | {r['grow_in']:.2f} | {r['rough']:.3f} | "
+              f"{r['sh2']:.3f} | {r['sh4_8']:.3f} | "
               f"{r['link_tension']:.3f}")
 
 

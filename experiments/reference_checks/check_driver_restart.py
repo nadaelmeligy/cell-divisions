@@ -1,10 +1,11 @@
 """Restart check for the Python growth driver (run_growth.py), with noise and divisions.
 
-A runs t = 0 -> 6 in one go. B runs t = 0 -> 3, then C continues B to t = 6 (--start-from, no new seeds, so
-the engine's random stream, the Python random state, V0 and the linkers are all carried over). With noise on
-(T = 1e-4) and fast growth (doubling time 4, so cells divide around the split), C must end byte-identical to A.
-Control: D continues B with a new engine seed and must differ, which shows the comparison can fail.
-    python3 experiments/jen_followup/check_driver_restart.py
+A runs t = 0 -> 6 in one go. B runs t = 0 -> 3, then C continues B to t = 6 (--start-from, no
+new seeds, so the engine's random stream, the Python random state, V0 and the linkers are all
+carried over). With noise on (T = 1e-4) and fast growth (doubling time 4, so cells divide around
+the split), C must end byte-identical to A. Control: D continues B with a new engine seed and must
+differ, which shows the comparison can fail.
+    python3 experiments/reference_checks/check_driver_restart.py
 """
 import json
 import subprocess
@@ -16,6 +17,7 @@ COMMON = ["--temperature", "1e-4", "--doubling-time", "4", "--no-movie", "--over
 
 
 def grow(name, *args):
+    """Run run_growth.py with these options; returns the run folder."""
     cmd = [sys.executable, str(ROOT / "run_growth.py"), "--name", name, *args, *COMMON]
     out = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
     if out.returncode:
@@ -24,6 +26,7 @@ def grow(name, *args):
 
 
 def final_state(run):
+    """state.json of a run and the bytes of the files it points to."""
     st = json.loads((run / "state.json").read_text())
     files = {}
     for key in ("topo", "ecm", "links", "rng"):
@@ -34,6 +37,7 @@ def final_state(run):
 
 
 def same(a, b):
+    """Names of the files and state entries in which two final states differ."""
     (sa, fa), (sb, fb) = a, b
     diffs = [k for k in sorted(set(fa) | set(fb)) if fa.get(k) != fb.get(k)]
     for k in ("t", "V0", "python_rng"):
@@ -49,10 +53,13 @@ def main():
     D = grow("restart_check_D", "--start-from", str(B), "--t-end", "6", "--engine-seed", "12")
     sa, sc, sd = final_state(A), final_state(C), final_state(D)
     n_cells = [len(s[0]["V0"]) for s in (final_state(B), sa)]
-    print(f"cells at t = 3: {n_cells[0]}, at t = 6: {n_cells[1]} (divisions after the split: {n_cells[1] - n_cells[0]})")
+    print(f"cells at t = 3: {n_cells[0]}, at t = 6: {n_cells[1]} "
+          f"(divisions after the split: {n_cells[1] - n_cells[0]})")
     d_ac, d_ad = same(sa, sc), same(sa, sd)
-    print("A vs C (straight vs stop-and-continue):", "identical" if not d_ac else f"DIFFER in {d_ac}")
-    print("A vs D (control, new engine seed):    ", "identical (BAD: test cannot fail)" if not d_ad else f"differ in {d_ad}")
+    print("A vs C (straight vs stop-and-continue):",
+          "identical" if not d_ac else f"DIFFER in {d_ac}")
+    print("A vs D (control, new engine seed):    ",
+          "identical (BAD: test cannot fail)" if not d_ad else f"differ in {d_ad}")
     ok = not d_ac and d_ad and n_cells[1] > n_cells[0]
     print("PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)

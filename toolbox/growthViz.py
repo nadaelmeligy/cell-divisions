@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
 """
-growthviz.py -- read the engine's restart files and turn a run into an MP4.
-No ParaView. Needs numpy, scipy, matplotlib and ffmpeg.
+growthViz.py -- read the engine's restart files, measure a run and turn it into an MP4.
+Needs numpy, scipy, matplotlib and ffmpeg.
 
-You normally don't call this yourself: run_growth.py calls it at the end.
-To re-render a finished run (e.g. after changing colours):
+run_growth.py calls it after every segment and at the end. To re-render a finished run
+(e.g. after changing colors), from the repository root:
 
-    python3 growthviz.py runs/my_run                      # -> runs/my_run/movie.mp4
-    python3 growthviz.py --compare runs/before runs/after --out before_after.mp4
+    python3 toolbox/growthViz.py runs/my_run          # -> runs/my_run/movie.mp4
+    python3 toolbox/growthViz.py --compare runs/before runs/after --out before_after.mp4
 
 What is drawn
-  left   : 3D view of the spheroid surface (cells coloured by pressure),
-           ECM fibers near the spheroid (coloured by strain), linkers (yellow).
+  left   : 3D view of the spheroid surface (cells colored by pressure),
+           ECM fibers near the spheroid (colored by strain), linkers (yellow).
   middle : mid-plane cross-section, like a confocal slice: each cell filled by its
            pressure, fibers crossing the slice, linkers in the slice.
   right  : time series (cell number, linkers, mean pressure, ECM strain).
@@ -88,8 +88,10 @@ def read_links(path):
 
 
 def read_link_rests(path):
-    """CHANGED 2026-11-24: passive linkers ('link_rest attach') save their own rest length as a 3rd column of
-    the link file. Returns {(polygon id, node id): rest length} for the lines that have one."""
+    """Read the rest lengths of passive linkers from a link file.
+
+    With 'link_rest attach' each linker's rest length is a 3rd column. Returns
+    {(polygon id, node id): rest length} for the lines that have one."""
     out = {}
     if not os.path.exists(path):
         return out
@@ -136,9 +138,11 @@ def read_last_log_row(path):
 # ----------------------------------------------------------------------------------
 
 def polygon_loop(edge_ids, E):
-    """Ordered vertex ids around a polygon given its (unordered) edges. Raises ValueError unless the
-    edges form exactly one simple loop: a division plane can cut a bent cell's surface in two places,
-    and a face made of two loops crashes the engine (Cell::updateVolume, 'cannot find next polygon')."""
+    """Ordered vertex ids around a polygon given its (unordered) edges.
+
+    Raises ValueError unless the edges form exactly one simple loop: a division plane can cut a
+    bent cell's surface in two places, and a face made of two loops crashes the engine
+    (Cell::updateVolume, 'cannot find next polygon')."""
     if len(edge_ids) < 3 or len(set(edge_ids)) != len(edge_ids):
         raise ValueError("polygon has fewer than 3 edges or a repeated edge")
     adj = {}
@@ -147,7 +151,8 @@ def polygon_loop(edge_ids, E):
         adj.setdefault(a, []).append(b)
         adj.setdefault(b, []).append(a)
     if any(len(nb) != 2 for nb in adj.values()):
-        raise ValueError("polygon edges do not form a single loop (a vertex is not on exactly two edges)")
+        raise ValueError("polygon edges do not form a single loop "
+                         "(a vertex is not on exactly two edges)")
     start = E[edge_ids[0]][0]
     loop, prev, cur = [start], None, start
     while True:
@@ -202,10 +207,10 @@ def oriented_face_loops(polys, P, E):
 
 
 def cell_geometry(cell_id, V, E, P, C):
-    """Volume, volume-weighted centroid and vertex array of one cell (fan triangulation of every
-    face from its centre, signed tetrahedra to a reference point, faces oriented consistently as
-    in the engine). Before 2026-11-19 each tetrahedron counted with abs(), which overestimated the
-    volume of non-convex cells (by up to 0.04 for real cells, 0.18 for medium cells)."""
+    """Volume, volume-weighted centroid and vertex array of one cell.
+
+    Fan triangulation of every face from its center, signed tetrahedra to a reference point,
+    faces oriented consistently as in the engine."""
     polys = C[cell_id][0]
     vids = sorted({v for p in polys for e in P[p] for v in E[e]})
     pts = np.array([V[v] for v in vids])
@@ -235,16 +240,17 @@ def polygon_cells(C):
 # 3. How the fiber network is arranged around the organoid
 # ----------------------------------------------------------------------------------
 
-SHELL_EDGES = np.array([-1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0])   # distance outside the surface
+# shell edges: distance outside the organoid surface
+SHELL_EDGES = np.array([-1.0, 0.0, 1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 12.0])
 _REF_CACHE = {}
 
 
 def ecm_structure(nodes, fibers, center, surface_radius, ref_nodes=None):
     """Orientation and movement of every fiber segment, in shells around the organoid.
 
-    For each segment (two neighbouring nodes of a fiber):
-      s     distance of its midpoint outside the organoid surface: |mid - centre| - surface_radius
-      cos   |cos theta|, theta = angle between the segment and the line from the organoid centre
+    For each segment (two neighboring nodes of a fiber):
+      s     distance of its midpoint outside the organoid surface: |mid - center| - surface_radius
+      cos   |cos theta|, theta = angle between the segment and the line from the organoid center
       order S = (3 cos^2 - 1) / 2:  +1 all segments point at the organoid (radial),
             0 random, -0.5 all segments wrap around it (tangential)
       rot   rotation since the reference state (degrees, 0-90), if ref_nodes is given
@@ -320,7 +326,7 @@ def make_frame(t, topo_path, ecm_path, link_path, cells, fiber_l0, link_l0, extr
     center = allpts.mean(axis=0)
     radius = np.linalg.norm(allpts - center, axis=1).max()
     # 'center' counts each vertex once per (cell, face, edge) it sits on, so it jumps when divisions
-    # and neighbour swaps change those counts. For tracking the organoid's motion use center_vol, the
+    # and neighbor swaps change those counts. For tracking the organoid's motion use center_vol, the
     # volume-weighted centroid of the real cells.
     geo = [cell_geometry(cid, V, E, P, C)[:2] for cid in real]
     center_vol = np.average([g[1] for g in geo], axis=0, weights=[g[0] for g in geo])
@@ -355,10 +361,10 @@ def make_frame(t, topo_path, ecm_path, link_path, cells, fiber_l0, link_l0, extr
                 seg.append((pa, pb))
                 strain.append((l - fiber_l0) / fiber_l0)
 
-    # linkers: centre of the linked face -> ECM node. link_strain = (length - link_l0) / link_l0, so
-    # pass the engine's CURRENT rest length as link_l0 (it shrinks when cells pull; run_growth.py
+    # linkers: center of the linked face -> ECM node. link_strain = (length - link_l0) / link_l0, so
+    # pass the engine's current rest length as link_l0 (it shrinks when cells pull; run_growth.py
     # passes link_rest_length(cfg, t)); then tension = ks * link_l0 * link_strain
-    rests = read_link_rests(link_path)   # CHANGED 2026-11-24: passive linkers carry their own rest length
+    rests = read_link_rests(link_path)   # passive linkers carry their own rest length
     links, lstrain, lrest = [], [], []
     for pid, nid in read_links(link_path):
         if pid in P and nid in nodes:
@@ -373,7 +379,11 @@ def make_frame(t, topo_path, ecm_path, link_path, cells, fiber_l0, link_l0, extr
     # close to convex, so "inside a cell" = inside the convex hull of that cell's corners. (The hull
     # of the whole organoid would also count fiber points in dents between cells.)
     from scipy.spatial import Delaunay
-    pts = np.concatenate([seg[:, 0] + f * (seg[:, 1] - seg[:, 0]) for f in (0.0, 0.25, 0.5, 0.75)]) if len(seg) else np.zeros((0, 3))
+    if len(seg):
+        pts = np.concatenate([seg[:, 0] + f * (seg[:, 1] - seg[:, 0])
+                              for f in (0.0, 0.25, 0.5, 0.75)])
+    else:
+        pts = np.zeros((0, 3))
     inside = np.zeros(len(pts), bool)
     for cid in real:
         corners = np.unique(cell_edges[cid].reshape(-1, 3), axis=0)
@@ -383,21 +393,28 @@ def make_frame(t, topo_path, ecm_path, link_path, cells, fiber_l0, link_l0, extr
             inside[near_cell] |= Delaunay(corners).find_simplex(pts[near_cell]) >= 0
     n_inside = int(inside.sum())
     strain = np.array(strain)
-    near = np.linalg.norm(seg.mean(axis=1) - center, axis=1) < radius + 2.5 if len(seg) else np.array([], bool)
+    if len(seg):
+        near = np.linalg.norm(seg.mean(axis=1) - center, axis=1) < radius + 2.5
+    else:
+        near = np.array([], bool)
     frame = dict(t=t, center=center, center_vol=center_vol, radius=radius, cells=cells, surf=surf,
                  cell_edges=cell_edges, fibers=seg, fiber_strain=strain,
-                 links=np.array(links).reshape(-1, 2, 3), link_strain=np.array(lstrain), link_rest=link_l0, link_rest_each=np.array(lrest),
+                 links=np.array(links).reshape(-1, 2, 3), link_strain=np.array(lstrain),
+                 link_rest=link_l0, link_rest_each=np.array(lrest),
                  n_cells=len(real), n_links=len(links), fiber_points_inside=n_inside,
-                 mean_abs_fiber_strain_near=float(np.mean(np.abs(strain[near]))) if near.any() else 0.0)
+                 mean_abs_fiber_strain_near=(float(np.mean(np.abs(strain[near])))
+                                             if near.any() else 0.0))
 
     # fiber orientation around the organoid (radial vs wrapping) and change since the start
-    surface_radius = float(np.mean([np.linalg.norm(pts.mean(axis=0) - center) for _, pts in surf]))
+    surface_radius = float(np.mean([np.linalg.norm(pts.mean(axis=0) - center)
+                                    for _, pts in surf]))
     ref = reference_nodes(str(ref_ecm)) if ref_ecm is not None else None
     prof, summary = ecm_structure(nodes, fibers, center, surface_radius, ref)
     if len(seg):
         mids = seg.mean(axis=1) - center
         d = seg[:, 1] - seg[:, 0]
-        fiber_cos = np.abs(np.einsum("ij,ij->i", mids, d)) / (np.linalg.norm(mids, axis=1) * np.linalg.norm(d, axis=1) + 1e-30)
+        norm = np.linalg.norm(mids, axis=1) * np.linalg.norm(d, axis=1) + 1e-30
+        fiber_cos = np.abs(np.einsum("ij,ij->i", mids, d)) / norm
     else:
         fiber_cos = np.zeros(0)
     frame.update(surface_radius=surface_radius, ecm_profile=prof, fiber_cos=fiber_cos, **summary)
@@ -408,8 +425,8 @@ def make_frame(t, topo_path, ecm_path, link_path, cells, fiber_l0, link_l0, extr
 # 5. Drawing
 # ----------------------------------------------------------------------------------
 
-P_LIM = (0.0, 8.0)          # pressure colour range (fixed so frames/runs are comparable)
-STRAIN_LIM = (-0.05, 0.05)  # fiber strain colour range
+P_LIM = (0.0, 8.0)          # pressure color range (fixed so frames/runs are comparable)
+STRAIN_LIM = (-0.05, 0.05)  # fiber strain color range
 ELEV, AZIM = 22.0, 35.0
 
 
@@ -419,6 +436,7 @@ def _view_dir():
 
 
 def draw_3d(ax, fr, half_width):
+    """3D view: surface cells colored by pressure, nearby fibers by strain, linkers in yellow."""
     import matplotlib.pyplot as plt
     from mpl_toolkits.mplot3d.art3d import Poly3DCollection, Line3DCollection
     pnorm = plt.Normalize(*P_LIM)
@@ -440,9 +458,10 @@ def draw_3d(ax, fr, half_width):
     # linkers behind
     if len(fr["links"]):
         ldepth = (fr["links"].mean(axis=1) - c0) @ view
-        ax.add_collection3d(Line3DCollection(fr["links"][ldepth < 0], colors="#ffd21f", linewidths=2.2, zorder=2))
+        ax.add_collection3d(Line3DCollection(fr["links"][ldepth < 0], colors="#ffd21f",
+                                             linewidths=2.2, zorder=2))
 
-    # spheroid: only faces turned towards the camera (convex blob -> no sorting artefacts)
+    # spheroid: only faces turned towards the camera (convex blob -> no sorting artifacts)
     polys, cols = [], []
     for cid, pts in fr["surf"]:
         n = np.zeros(3)
@@ -454,10 +473,12 @@ def draw_3d(ax, fr, half_width):
         if np.dot(n, view) > 0:
             polys.append(pts)
             cols.append(cmapP(pnorm(fr["cells"].get(cid, {}).get("P", 0.0))))
-    ax.add_collection3d(Poly3DCollection(polys, facecolors=cols, edgecolors="#2a1a10", linewidths=0.35, zorder=3))
+    ax.add_collection3d(Poly3DCollection(polys, facecolors=cols, edgecolors="#2a1a10",
+                                         linewidths=0.35, zorder=3))
 
     if len(fr["links"]):
-        ax.add_collection3d(Line3DCollection(fr["links"][ldepth >= 0], colors="#ffd21f", linewidths=2.6, zorder=4))
+        ax.add_collection3d(Line3DCollection(fr["links"][ldepth >= 0], colors="#ffd21f",
+                                             linewidths=2.6, zorder=4))
     if len(fib):
         ax.add_collection3d(Line3DCollection(fib[~back], colors=cmapS(snorm(fstrain[~back])),
                                              linewidths=1.1, alpha=0.35, zorder=5))
@@ -492,9 +513,11 @@ def draw_section(ax, fr, half_width, slab=0.6):
     if len(fr["fibers"]):
         f = fr["fibers"]
         inslab = np.abs(f.mean(axis=1)[:, 2] - z0) < slab
-        ax.add_collection(LineCollection(f[inslab][:, :, :2], colors=cmapS(snorm(fr["fiber_strain"][inslab])),
+        ax.add_collection(LineCollection(f[inslab][:, :, :2],
+                                         colors=cmapS(snorm(fr["fiber_strain"][inslab])),
                                          linewidths=1.6))
-    ax.add_collection(PolyCollection(shapes, facecolors=cols, edgecolors="#1b1b1b", linewidths=0.8))
+    ax.add_collection(PolyCollection(shapes, facecolors=cols, edgecolors="#1b1b1b",
+                                     linewidths=0.8))
     if len(fr["links"]):
         l = fr["links"]
         inslab = np.abs(l.mean(axis=1)[:, 2] - z0) < 1.5 * slab
@@ -507,12 +530,13 @@ def draw_section(ax, fr, half_width, slab=0.6):
     ax.set_title("mid-plane slice", fontsize=10, color="#cccccc")
 
 
-SERIES = [("n_cells", "cells"), ("n_links", "cell–ECM linkers"),
-          ("mean_P", "mean cell pressure P"), ("mean_abs_fiber_strain_near", "mean |strain| of nearby fibers")]
+SERIES = [("n_cells", "cells"), ("n_links", "cell-ECM linkers"),
+          ("mean_P", "mean cell pressure P"),
+          ("mean_abs_fiber_strain_near", "mean |strain| of nearby fibers")]
 
 
 def draw_series(axes, runs, upto):
-    """runs: list of (label, colour, frames). Draws every series up to frame index `upto`."""
+    """runs: list of (label, color, frames). Draws every series up to frame index `upto`."""
     tmin = min(fr["t"] for _, _, frs in runs for fr in frs)
     tmax = max(fr["t"] for _, _, frs in runs for fr in frs)
     for ax, (key, title) in zip(axes, SERIES):
@@ -534,6 +558,7 @@ def draw_series(axes, runs, upto):
 
 
 def _style():
+    """Dark matplotlib style of the movies; returns pyplot."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -543,14 +568,18 @@ def _style():
 
 
 def _colorbars(fig, plt):
+    """Pressure and fiber-strain color bars at the bottom of a movie frame."""
     from matplotlib.cm import ScalarMappable
     cax1 = fig.add_axes([0.06, 0.06, 0.18, 0.015])
-    cb = fig.colorbar(ScalarMappable(plt.Normalize(*P_LIM), "magma"), cax=cax1, orientation="horizontal")
-    cb.set_label("cell pressure P = −2kv(V−V0)", fontsize=8, color="#cccccc")
+    cb = fig.colorbar(ScalarMappable(plt.Normalize(*P_LIM), "magma"), cax=cax1,
+                      orientation="horizontal")
+    cb.set_label("cell pressure P = -2kv(V-V0)", fontsize=8, color="#cccccc")
     cb.ax.tick_params(labelsize=7, colors="#aaaaaa")
     cax2 = fig.add_axes([0.30, 0.06, 0.18, 0.015])
-    cb = fig.colorbar(ScalarMappable(plt.Normalize(*STRAIN_LIM), "coolwarm"), cax=cax2, orientation="horizontal")
-    cb.set_label("fiber strain (blue = compressed, red = stretched); yellow = linkers", fontsize=8, color="#cccccc")
+    cb = fig.colorbar(ScalarMappable(plt.Normalize(*STRAIN_LIM), "coolwarm"), cax=cax2,
+                      orientation="horizontal")
+    cb.set_label("fiber strain (blue = compressed, red = stretched); yellow = linkers",
+                 fontsize=8, color="#cccccc")
     cb.ax.tick_params(labelsize=7, colors="#aaaaaa")
 
 
@@ -574,7 +603,8 @@ def render_run(run_dir, out=None, fps=6):
             draw_section(axs, fr, hw)
             draw_series(series, [(os.path.basename(run_dir.rstrip("/")), "#4fc3f7", frames)], i)
             _colorbars(fig, plt)
-            fig.suptitle(f"t = {fr['t']:.0f}    cells = {fr['n_cells']}    linkers = {fr['n_links']}    "
+            fig.suptitle(f"t = {fr['t']:.0f}    cells = {fr['n_cells']}    "
+                         f"linkers = {fr['n_links']}    "
                          f"divisions this step = {fr.get('n_div', 0)}", fontsize=14, y=0.97)
             writer.grab_frame()
     plt.close(fig)
@@ -604,13 +634,16 @@ def render_compare(dir_a, dir_b, out, label_a="before fix", label_b="after fix",
                 axs = fig.add_axes([x0 + 0.255, 0.44, 0.215, 0.44])
                 draw_3d(ax3, fr, hw)
                 draw_section(axs, fr, hw)
-                fig.text(x0 + 0.24, 0.93, f"{lab}:  {fr['n_cells']} cells,  {fr['n_links']} linkers",
+                fig.text(x0 + 0.24, 0.93,
+                         f"{lab}:  {fr['n_cells']} cells,  {fr['n_links']} linkers",
                          ha="center", fontsize=14, color=cols[k], weight="bold")
             series = [fig.add_axes([0.06 + k * 0.235, 0.14, 0.19, 0.20]) for k in range(4)]
-            draw_series(series, [(label_a, cols[0], runs[0][:n]), (label_b, cols[1], runs[1][:n])], i)
+            draw_series(series, [(label_a, cols[0], runs[0][:n]),
+                                 (label_b, cols[1], runs[1][:n])], i)
             _colorbars(fig, plt)
             ta, tb = runs[0][i]["t"], runs[1][i]["t"]
-            fig.suptitle(f"t = {ta:g}" if ta == tb else f"t = {ta:g} (left), {tb:g} (right)", fontsize=16, y=0.99)
+            title = f"t = {ta:g}" if ta == tb else f"t = {ta:g} (left), {tb:g} (right)"
+            fig.suptitle(title, fontsize=16, y=0.99)
             writer.grab_frame()
     plt.close(fig)
     return out
@@ -628,12 +661,16 @@ def plot_compare_png(dir_a, dir_b, out, label_a="before fix", label_b="after fix
     for frs in runs:
         for fr in frs:
             L = fr["links"]
-            fr["mean_link_length"] = float(np.linalg.norm(L[:, 1] - L[:, 0], axis=1).mean()) if len(L) else np.nan
-    keys = SERIES[:2] + [("mean_link_length", "mean linker length (rest length 1.5 unless traction)"), SERIES[3]]
+            fr["mean_link_length"] = (float(np.linalg.norm(L[:, 1] - L[:, 0], axis=1).mean())
+                                      if len(L) else np.nan)
+    keys = SERIES[:2] + [("mean_link_length",
+                          "mean linker length (rest length 1.5 unless traction)"), SERIES[3]]
     fig, axes = plt.subplots(2, 2, figsize=(10, 6.5), dpi=150)
     for ax, (key, title) in zip(axes.flat, keys):
-        for frs, lab, col, ls in ((runs[0], label_a, "#d9534f", "--"), (runs[1], label_b, "#1f77b4", "-")):
-            ax.plot([fr["t"] for fr in frs], [fr.get(key, 0) for fr in frs], ls, color=col, lw=2, label=lab)
+        for frs, lab, col, ls in ((runs[0], label_a, "#d9534f", "--"),
+                                  (runs[1], label_b, "#1f77b4", "-")):
+            ax.plot([fr["t"] for fr in frs], [fr.get(key, 0) for fr in frs], ls, color=col, lw=2,
+                    label=lab)
         ax.set_title(title, fontsize=11)
         ax.set_xlabel("simulation time")
         ax.grid(alpha=0.3)
@@ -645,9 +682,11 @@ def plot_compare_png(dir_a, dir_b, out, label_a="before fix", label_b="after fix
 
 
 def draw_section_orientation(ax, fr, half_width, slab=0.6, view_center=None):
-    """Mid-plane slice with fibers coloured by direction: blue = wrapping around the organoid
-    (tangential), red = pointing at it (radial). Cells are grey. With view_center the window stays
-    fixed there (so a drifting organoid visibly moves), with + = that point and a dot = the current centre."""
+    """Mid-plane slice with fibers colored by direction.
+
+    Blue = wrapping around the organoid (tangential), red = pointing at it (radial). Cells are
+    gray. With view_center the window stays fixed there (so a drifting organoid visibly moves),
+    with + = that point and a dot = the current center."""
     import matplotlib.pyplot as plt
     from matplotlib.collections import LineCollection, PolyCollection
     c0 = fr["center"]
@@ -666,9 +705,11 @@ def draw_section_orientation(ax, fr, half_width, slab=0.6, view_center=None):
     if len(fr["fibers"]):
         f = fr["fibers"]
         inslab = np.abs(f.mean(axis=1)[:, 2] - z0) < slab
-        ax.add_collection(LineCollection(f[inslab][:, :, :2], colors=plt.get_cmap("coolwarm")(fr["fiber_cos"][inslab]),
+        ax.add_collection(LineCollection(f[inslab][:, :, :2],
+                                         colors=plt.get_cmap("coolwarm")(fr["fiber_cos"][inslab]),
                                          linewidths=1.8))
-    ax.add_collection(PolyCollection(shapes, facecolors="#8a8f98", edgecolors="#1b1b1b", linewidths=0.6))
+    ax.add_collection(PolyCollection(shapes, facecolors="#8a8f98", edgecolors="#1b1b1b",
+                                     linewidths=0.6))
     if len(fr["links"]):
         l = fr["links"]
         inslab = np.abs(l.mean(axis=1)[:, 2] - z0) < 1.5 * slab
@@ -684,14 +725,15 @@ def draw_section_orientation(ax, fr, half_width, slab=0.6, view_center=None):
     ax.set_yticks([])
 
 
-GRID_SERIES = {   # time series that render_grid can plot under the slices (key in frames.pkl: title)
+# time series that render_grid can plot under the slices (key in frames.pkl: title)
+GRID_SERIES = {
     "order_near": "fiber alignment within 2 of the surface (+1 radial, 0 random, -0.5 wrapping)",
     "rot_near": "fiber rotation since t = 0 (degrees), within 2 of the surface",
     "n_cells": "number of cells",
     "mean_P": "mean cell pressure (growth stops at P = P_h)",
     "mean_abs_fiber_strain_near": "mean |fiber stretch| near the organoid",
     "n_links": "cell-ECM linkers",
-    "center_x": "organoid centre: x position since the start",   # computed in _series_value
+    "center_x": "organoid center: x position since the start",   # computed in _series_value
 }
 
 
@@ -702,9 +744,11 @@ def _series_value(fr, key, run):
     return fr.get(key, np.nan)
 
 
-def render_grid(dirs, labels, out, fps=6, series=("order_near", "rot_near", "n_cells"), fixed_view=False):
-    """Up to 4 runs side by side as mid-plane slices (fibers coloured by direction), with three
-    time series of all runs underneath (keys of GRID_SERIES)."""
+def render_grid(dirs, labels, out, fps=6, series=("order_near", "rot_near", "n_cells"),
+                fixed_view=False):
+    """Up to 4 runs side by side as mid-plane slices, with three time series underneath.
+
+    Fibers are colored by direction; the series are keys of GRID_SERIES."""
     plt = _style()
     from matplotlib.animation import FFMpegWriter
     from matplotlib.cm import ScalarMappable
@@ -717,7 +761,10 @@ def render_grid(dirs, labels, out, fps=6, series=("order_near", "rot_near", "n_c
     n = min(len(r) for r in runs)
     hw = max(fr["radius"] for r in runs for fr in r) + 3.0
     # two runs: blue vs red, so they are easy to tell apart
-    cols = ["#5aa9ff", "#ff6b5a"] if len(runs) == 2 else ["#5aa9ff", "#9ad0ff", "#ffb35a", "#ff6b5a"]
+    if len(runs) == 2:
+        cols = ["#5aa9ff", "#ff6b5a"]
+    else:
+        cols = ["#5aa9ff", "#9ad0ff", "#ffb35a", "#ff6b5a"]
     series = [(key, GRID_SERIES[key]) for key in series]
     pw = 0.988 / len(runs)   # panel slot width: the slices fill the row whatever the number of runs
     fig = plt.figure(figsize=(19.2, 10.8), dpi=100)
@@ -728,14 +775,17 @@ def render_grid(dirs, labels, out, fps=6, series=("order_near", "rot_near", "n_c
             for k, (r, lab) in enumerate(zip(runs, labels)):
                 fr = r[i]
                 ax = fig.add_axes([0.01 + k * pw, 0.42, pw - 0.012, 0.49])
-                draw_section_orientation(ax, fr, hw, view_center=(r[0]["center"] if fixed_view else None))
-                ax.set_title(f"{lab}\n{fr['n_cells']} cells, {fr['n_links']} linkers, alignment {fr.get('order_near', 0):+.2f}",
+                draw_section_orientation(ax, fr, hw,
+                                         view_center=(r[0]["center"] if fixed_view else None))
+                ax.set_title(f"{lab}\n{fr['n_cells']} cells, {fr['n_links']} linkers, "
+                             f"alignment {fr.get('order_near', 0):+.2f}",
                              fontsize=12, color=cols[k % 4])
             for j, (key, title) in enumerate(series):
                 ax = fig.add_axes([0.05 + j * 0.325, 0.08, 0.27, 0.24])
                 tmax = max(fr["t"] for r in runs for fr in r[:n])
                 for k, (r, lab) in enumerate(zip(runs, labels)):
-                    ax.plot([fr["t"] for fr in r[:i + 1]], [_series_value(fr, key, r) for fr in r[:i + 1]],
+                    ax.plot([fr["t"] for fr in r[:i + 1]],
+                            [_series_value(fr, key, r) for fr in r[:i + 1]],
                             color=cols[k % 4], lw=2, label=lab)
                 ax.set_xlim(runs[0][0]["t"], tmax)
                 vals = [_series_value(fr, key, r) for r in runs for fr in r[:n]]
@@ -748,12 +798,15 @@ def render_grid(dirs, labels, out, fps=6, series=("order_near", "rot_near", "n_c
                 ax.set_facecolor("#16161a")
                 ax.set_xlabel("simulation time", fontsize=8, color="#aaaaaa")
                 if j == 0:
-                    ax.legend(fontsize=8, facecolor="#222228", labelcolor="#dddddd", edgecolor="#444444")
+                    ax.legend(fontsize=8, facecolor="#222228", labelcolor="#dddddd",
+                              edgecolor="#444444")
             cax = fig.add_axes([0.35, 0.372, 0.3, 0.012])
-            cb = fig.colorbar(ScalarMappable(plt.Normalize(0, 1), "coolwarm"), cax=cax, orientation="horizontal")
-            cb.set_label("fiber direction: blue = wrapping around the organoid, red = pointing at it; yellow = linkers",
-                         fontsize=9, color="#cccccc")
-            cb.ax.xaxis.set_label_position("top")  # label above the bar, clear of the plot titles below
+            cb = fig.colorbar(ScalarMappable(plt.Normalize(0, 1), "coolwarm"), cax=cax,
+                              orientation="horizontal")
+            cb.set_label("fiber direction: blue = wrapping around the organoid, red = pointing at "
+                         "it; yellow = linkers", fontsize=9, color="#cccccc")
+            # label above the bar, clear of the plot titles below
+            cb.ax.xaxis.set_label_position("top")
             cb.ax.tick_params(labelsize=7, colors="#aaaaaa")
             fig.suptitle(f"t = {runs[0][i]['t']:g}", fontsize=16, y=0.99)
             writer.grab_frame()
@@ -762,13 +815,17 @@ def render_grid(dirs, labels, out, fps=6, series=("order_near", "rot_near", "n_c
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("run_dir", nargs="?")
     ap.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"))
-    ap.add_argument("--grid", nargs="+", metavar="RUN", help="up to 4 runs side by side, fibers coloured by direction")
+    ap.add_argument("--grid", nargs="+", metavar="RUN",
+                    help="up to 4 runs side by side, fibers colored by direction")
     ap.add_argument("--fixed-view", action="store_true",
-                    help="with --grid: keep each slice window fixed at the start position (shows drift)")
-    ap.add_argument("--series", nargs=3, default=["order_near", "rot_near", "n_cells"], choices=sorted(GRID_SERIES),
+                    help="with --grid: keep each slice window fixed at the start position "
+                         "(shows drift)")
+    ap.add_argument("--series", nargs=3, default=["order_near", "rot_near", "n_cells"],
+                    choices=sorted(GRID_SERIES),
                     help="with --grid: the three time series under the slices")
     ap.add_argument("--labels", nargs="+", default=["before fix", "after fix"])
     ap.add_argument("--out")
@@ -776,11 +833,13 @@ if __name__ == "__main__":
     ap.add_argument("--fps", type=int, default=6)
     a = ap.parse_args()
     if a.grid:
-        print(render_grid(a.grid, a.labels, a.out or "grid.mp4", fps=a.fps, series=a.series, fixed_view=a.fixed_view))
+        print(render_grid(a.grid, a.labels, a.out or "grid.mp4", fps=a.fps, series=a.series,
+                          fixed_view=a.fixed_view))
     elif a.compare:
         if a.png:
             print(plot_compare_png(a.compare[0], a.compare[1], a.png, *a.labels))
-        print(render_compare(a.compare[0], a.compare[1], a.out or "compare.mp4", *a.labels, fps=a.fps))
+        print(render_compare(a.compare[0], a.compare[1], a.out or "compare.mp4", *a.labels,
+                             fps=a.fps))
     elif a.run_dir:
         print(render_run(a.run_dir, a.out, fps=a.fps))
     else:

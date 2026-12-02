@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""
-measure_network_stiffness.py -- small-strain shear modulus G of the ECM fiber network, in model units.
+r"""
+measure_network_stiffness.py -- small-strain shear modulus G of the fiber network (model units).
 
 Energy, the same as the engine (Energy/FiberElasticity.cpp):
     E = sum_segments 1/2 ks (l - l0)^2  +  sum_bends 1/2 kb (cos(theta) + 1)^2
-Test: shear the WHOLE periodic box (Lees-Edwards boundary: a bond that crosses the top/bottom
+Test: shear the whole periodic box (Lees-Edwards boundary: a bond that crosses the top/bottom
 face of the box is shifted sideways by gamma * L), let every fiber node relax to minimum energy,
 and use E(gamma) - E(0) = 1/2 G gamma^2 L^3. There are no clamped walls, so G is a bulk property
 of the network. The script also prints the "affine" G (every node moved with the shear, no
@@ -16,23 +16,31 @@ far below the 6 needed for a stretching-rigid network in 3D, so at small strain 
 bending alone, and bending is almost free with kb = 0.001. The gel therefore has essentially no
 shear stiffness at small strain; making it Matrigel-like needs a larger kb (or more bonds).
 
-    python3 measure_network_stiffness.py sample_init_29cells/ECM.topo --kb 0.001 0.1 1
+    python3 experiments/stiffness/measure_network_stiffness.py sample_init_29cells/ECM.topo \
+        --kb 0.001 0.1 1
 L-BFGS stops after --maxiter steps, so the printed G is an upper bound (it can only go down).
 """
 import argparse
+import sys
 import time
+from pathlib import Path
+
 import numpy as np
 from scipy.optimize import minimize
-import growthviz as gv
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from toolbox import growthViz as gv  # noqa: E402
 
 
 def build(path, L):
+    """Node positions, bonds, bends and the periodic image each bond or bend arm crosses into."""
     nodes, _, fibers = gv.read_ecm(path)
     ids = sorted(nodes)
     idx = {i: k for k, i in enumerate(ids)}
     X = np.array([nodes[i] for i in ids])
     bonds = np.array([(idx[a], idx[b]) for f in fibers for a, b in zip(f[:-1], f[1:])])
-    bends = np.array([(idx[a], idx[b], idx[c]) for f in fibers for a, b, c in zip(f[:-2], f[1:-1], f[2:])])
+    bends = np.array([(idx[a], idx[b], idx[c]) for f in fibers
+                      for a, b, c in zip(f[:-2], f[1:-1], f[2:])])
     # which periodic image each bond / bend arm crosses into, taken from the unsheared network
     nb = np.round((X[bonds[:, 1]] - X[bonds[:, 0]]) / L)
     nu = np.round((X[bends[:, 0]] - X[bends[:, 1]]) / L)
@@ -48,6 +56,7 @@ def image_shift(n, gamma, L):
 
 
 def energy_grad(x, gamma, L, bonds, bends, nb, nu, nv, ks, l0, kb):
+    """Stretch and bend energy of the network in a box sheared by gamma, and its gradient."""
     Y = x.reshape(-1, 3)
     g = np.zeros_like(Y)
     d = Y[bonds[:, 1]] - Y[bonds[:, 0]] - image_shift(nb, gamma, L)
@@ -72,6 +81,7 @@ def energy_grad(x, gamma, L, bonds, bends, nb, nu, nv, ks, l0, kb):
 
 
 def shear_modulus(path, ks=10.0, l0=2.8284271, kb=0.001, L=64.0, gamma=0.01, maxiter=2000):
+    """Relaxed and affine G, number of nodes and bonds per node."""
     X, bonds, bends, nb, nu, nv = build(path, L)
     args = (L, bonds, bends, nb, nu, nv, ks, l0, kb)
     V = L ** 3
@@ -90,7 +100,8 @@ def shear_modulus(path, ks=10.0, l0=2.8284271, kb=0.001, L=64.0, gamma=0.01, max
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ecm", nargs="?", default="sample_init_29cells/ECM.topo")
     ap.add_argument("--ks", type=float, default=10.0)
     ap.add_argument("--kb", type=float, nargs="+", default=[0.001])

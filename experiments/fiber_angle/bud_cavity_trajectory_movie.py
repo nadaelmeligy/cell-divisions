@@ -35,8 +35,10 @@ def surface_faces():
     theta = np.linspace(0, np.pi, 53)
     phi = np.linspace(0, 2 * np.pi, 57)
     s, c = np.sin(theta[:, None]), np.cos(theta[:, None])
-    dirs = np.stack((np.broadcast_to(c, (len(theta), len(phi))), s * np.cos(phi), s * np.sin(phi)), axis=-1)
-    faces = np.stack([dirs[:-1, :-1], dirs[1:, :-1], dirs[1:, 1:], dirs[:-1, 1:]], axis=2).reshape(-1, 4, 3)
+    dirs = np.stack((np.broadcast_to(c, (len(theta), len(phi))), s * np.cos(phi), s * np.sin(phi)),
+                    axis=-1)
+    faces = np.stack([dirs[:-1, :-1], dirs[1:, :-1], dirs[1:, 1:], dirs[:-1, 1:]],
+                     axis=2).reshape(-1, 4, 3)
     mu = faces[:, :, 0].mean(axis=1)
     tint = np.full((len(faces), 3), to_rgb("#c4d5dc"))
     tint[mu >= SUPPORT_COS] = to_rgb("#85b2c1")
@@ -90,9 +92,10 @@ def render(data, path):
     faces, tint = surface_faces()
 
     fig = plt.figure(figsize=(12.8, 7.2), dpi=100, facecolor=PAPER)
-    fig.text(0.063, 0.929, "A bud grows into the fiber gel", fontsize=27, fontweight="bold", color=INK)
-    fig.text(0.063, 0.884, "The bump grows to a prescribed height. The surrounding fibers move in response.",
-             color="#46606c", fontsize=13)
+    fig.text(0.063, 0.929, "A bud grows into the fiber gel", fontsize=27, fontweight="bold",
+             color=INK)
+    fig.text(0.063, 0.884, "The bump grows to a prescribed height. "
+             "The surrounding fibers move in response.", color="#46606c", fontsize=13)
 
     scene = fig.add_axes([0.043, 0.106, 0.535, 0.734], facecolor=PAPER)
     scene.set(xlim=(-7.85, 7.85), ylim=(-6.9, 6.9), aspect="equal")
@@ -104,7 +107,8 @@ def render(data, path):
         scene.add_collection(artist)
 
     plot = fig.add_axes([0.625, 0.265, 0.31, 0.46], facecolor=PAPER)
-    plot.set_title("Contact force per unit area", loc="left", color=INK, fontsize=16, fontweight="bold", pad=16)
+    plot.set_title("Contact force per unit area", loc="left", color=INK, fontsize=16,
+                   fontweight="bold", pad=16)
     plot.set(xlim=(0, t[-1]), ylim=(0, 1.15 * max(bud.max(), control.max())), xlabel="Model time")
     plot.set_xticks([0, 6, 12, 18, 24])
     plot.yaxis.set_major_locator(MaxNLocator(5))
@@ -123,10 +127,12 @@ def render(data, path):
     fig.text(0.625, 0.178, "Dashed lines show the round control.", color="#46606c", fontsize=11)
     fig.text(0.625, 0.143, "Shading marks the hold at full height.", color="#46606c", fontsize=11)
     status = fig.text(0.063, 0.090, "", color=INK, fontsize=13, fontweight="bold")
-    fig.text(0.063, 0.045, "Recorded fiber positions every 0.2 model time units. Teal fibers are stretched.",
-             color="#46606c", fontsize=11)
+    fig.text(0.063, 0.045, "Recorded fiber positions every 0.2 model time units. "
+             "Teal fibers are stretched.", color="#46606c", fontsize=11)
 
-    writer = FFMpegWriter(fps=12, codec="libx264", extra_args=["-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"])
+    writer = FFMpegWriter(fps=12, codec="libx264",
+                          extra_args=["-crf", "18", "-pix_fmt", "yuv420p",
+                                      "-movflags", "+faststart"])
     with writer.saving(fig, str(path), dpi=100):
         for index, (time, points, height) in enumerate(zip(t, frames, heights, strict=True)):
             draw_surface(surface, faces, tint, height)

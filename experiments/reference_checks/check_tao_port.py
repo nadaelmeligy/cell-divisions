@@ -1,4 +1,8 @@
-"""Run the Tao TVM numerical reference and C++ restart regression checks."""
+"""Compare the engine with the Rust TVM reference and check exact restarts and mesh validation.
+
+Run by ctest in build/, or directly:
+    python3 experiments/reference_checks/check_tao_port.py build/tvm build/tao_reference_check
+"""
 from pathlib import Path
 import shutil
 import subprocess
@@ -10,6 +14,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / "tao_periodic64"
 
 
 def setup(root, name, start, end, *, dt=0.001, dump="topo", threshold=0.02):
+    """A run folder with the 64-cell periodic fixture and a conf for t = start to end."""
     folder = root / name
     folder.mkdir()
     shutil.copyfile(FIXTURE / "sample.topo", folder / "sample.topo")
@@ -31,6 +36,7 @@ def setup(root, name, start, end, *, dt=0.001, dump="topo", threshold=0.02):
 
 
 def run(binary, folder, *args, succeeds=True):
+    """Run binary in folder and check its exit status."""
     result = subprocess.run([str(binary), *map(str, args)], cwd=folder, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
     assert (result.returncode == 0) == succeeds, result.stdout
@@ -38,6 +44,7 @@ def run(binary, folder, *args, succeeds=True):
 
 
 def output_at(folder, suffix, time):
+    """The one output file with this suffix written at this time."""
     matches = [path for path in folder.glob(f"*{suffix}") if path.name != suffix[1:]
                and float(path.name[:-len(suffix)]) == time]
     assert len(matches) == 1, (folder, time, matches)
@@ -45,10 +52,12 @@ def output_at(folder, suffix, time):
 
 
 def summary(folder):
+    """run_summary.txt as a dict."""
     return dict(line.split() for line in (folder / "run_summary.txt").read_text().splitlines())
 
 
 def main(tvm, reference):
+    """Run all checks; an AssertionError means a failure."""
     with tempfile.TemporaryDirectory(prefix="tvm-tao-port-") as tmp:
         root = Path(tmp)
         initial = setup(root, "reference", 0., 0.)
@@ -64,17 +73,20 @@ def main(tvm, reference):
         shutil.copyfile(first / "rng.output", resumed / "rng.input")
         run(tvm, resumed)
         for suffix in (".sample.topo", ".ECM.topo", ".linkInfo.txt"):
-            assert output_at(continuous, suffix, end).read_bytes() == output_at(resumed, suffix, end).read_bytes()
+            assert (output_at(continuous, suffix, end).read_bytes()
+                    == output_at(resumed, suffix, end).read_bytes())
         assert (continuous / "rng.output").read_bytes() == (resumed / "rng.output").read_bytes()
         expected_sweeps = 3
         assert int(summary(continuous)["reconnection_sweeps"]) == expected_sweeps
         assert int(summary(continuous)["accepted_reconnection_proposals"]) > 0
-        assert sum(int(summary(p)["reconnection_sweeps"]) for p in (first, resumed)) == expected_sweeps
+        sweeps = sum(int(summary(p)["reconnection_sweeps"]) for p in (first, resumed))
+        assert sweeps == expected_sweeps
         assert float(summary(continuous)["final_time"]) == end
 
         vtk = setup(root, "vtk", 0., end, dump="vtk")
         run(tvm, vtk)
-        assert output_at(vtk, ".sample.topo", end).read_bytes() == output_at(continuous, ".sample.topo", end).read_bytes()
+        assert (output_at(vtk, ".sample.topo", end).read_bytes()
+                == output_at(continuous, ".sample.topo", end).read_bytes())
         assert list(vtk.glob("*.vtk")) and not list(continuous.glob("*.vtk"))
         fine = setup(root, "fine", 0., end, dt=0.0005)
         run(tvm, fine)
@@ -97,7 +109,8 @@ def main(tvm, reference):
         verified = setup(root, "verified", 0.002, 0.002)
         shutil.copyfile(output_at(aggressive, ".sample.topo", 0.002), verified / "sample.topo")
         run(tvm, verified)
-        print("Exact endpoint, fixed swap interval, stochastic restart, VTK parity and mesh rollback passed.")
+        print("Exact endpoint, fixed swap interval, stochastic restart, VTK parity and mesh "
+              "rollback passed.")
 
 
 if __name__ == "__main__":

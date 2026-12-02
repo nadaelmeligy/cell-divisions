@@ -21,15 +21,15 @@ Three rules, from the biology:
 
 A linker is a (face id, ECM node id) pair, exactly the format of the engine's linkInfo.txt.
 The engine runs with "linkrules python": it starts each segment from these linkers and removes
-one only when a neighbour swap deletes its face (run_growth.py counts these as lost_in_engine).
+one only when a neighbor swap deletes its face (run_growth.py counts these as lost_in_engine).
 """
 import math
-from collections import defaultdict, Counter  # CHANGED 2026-11-24: + Counter
+from collections import defaultdict, Counter
 
 import numpy as np
 from scipy.spatial import cKDTree
 
-import growthviz as gv
+from toolbox import growthViz as gv
 
 
 def surface_faces(C):
@@ -44,16 +44,18 @@ def surface_faces(C):
 
 
 def face_center_area(p, V, E, P):
+    """Center (as the engine's) and area (fan of triangles from the center) of face p."""
     c = gv.polygon_center(P[p], E, V)
     pts = np.array([V[v] for v in gv.polygon_loop(P[p], E)])
-    area = 0.5 * sum(np.linalg.norm(np.cross(pts[i] - c, pts[(i + 1) % len(pts)] - c)) for i in range(len(pts)))
+    area = 0.5 * sum(np.linalg.norm(np.cross(pts[i] - c, pts[(i + 1) % len(pts)] - c))
+                     for i in range(len(pts)))
     return c, area
 
 
 def face_ok(p, V, E, P, center, area, min_area=0.1, min_edge=0.02, max_edge=1.5):
     """Same test as the engine's Polygon::checkShape(), which the original linker rules use:
     area >= 0.1, every edge between 0.02 and 1.5 long, and at every corner each edge makes
-    at least about 2.6 degrees with the line from that corner to the face centre. New linkers
+    at least about 2.6 degrees with the line from that corner to the face center. New linkers
     are only placed on faces that pass, so they do not sit on thin slivers."""
     if area < min_area:
         return False
@@ -71,11 +73,14 @@ def face_ok(p, V, E, P, center, area, min_area=0.1, min_edge=0.02, max_edge=1.5)
 
 
 def write_links(path, links, rests=None):
-    """rests (CHANGED 2026-11-24, passive linkers): {(face, node): rest length} read from the engine's link file.
-    A linker that keeps its face and node keeps its rest length (3rd column); a new or moved one gets none, so
-    the engine sets it to its length when it loads it (it attaches then)."""
+    """Write links in the engine's link-file format.
+
+    rests (passive linkers): {(face, node): rest length} read from the engine's link file. A
+    linker that keeps its face and node keeps its rest length (3rd column); a new or moved one
+    gets none, so the engine sets it to its length when it loads it (it attaches then)."""
     with open(path, "w") as f:
-        f.write(f"{'PolygonID':<12}{'NodeID':<12}" + (" RestLength" if rests is not None else "") + "\n")
+        f.write(f"{'PolygonID':<12}{'NodeID':<12}"
+                + (" RestLength" if rests is not None else "") + "\n")
         for p, n in links:
             r = rests.get((p, n)) if rests is not None else None
             f.write(f"{p:<12}{n:<12}" + (f" {r!r}" if r is not None else "") + "\n")
@@ -134,11 +139,8 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
         used_faces.add(p)
         stats["tethers"] += 1
 
-    # faces that stopped being on the surface lose their linker
-    # CHANGED 2026-11-24: a node may hold up to cfg["link_node_capacity"] linkers (default 1 = the original
-    # rule). Old lines:
-    #     seen_f, seen_n, links = set(), set(), []
-    #     ... if p in owner and p not in seen_f and n not in seen_n: ... seen_n.add(n)
+    # faces that stopped being on the surface lose their linker; a node may hold up to
+    # cfg["link_node_capacity"] linkers (default 1 = the original rule)
     m_node = int(cfg.get("link_node_capacity", 1))
     seen_f, seen_n, links = set(), Counter(), []
     for p, n in kept:
@@ -171,7 +173,7 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
 
     # ---- rule 3b: formation -----------------------------------------------------
     used_faces = {p for p, _ in links}
-    used_nodes = Counter(n for _, n in links)   # CHANGED 2026-11-24: was a set {n for _, n in links}
+    used_nodes = Counter(n for _, n in links)
     ids = np.array(list(nodes))
     tree = cKDTree(np.array([nodes[i] for i in ids]))
     p_on = 1.0 if seed else 1.0 - math.exp(-cfg["k_on"] * dt)
@@ -181,7 +183,8 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
         for _ in range(cap[c] - len(per_cell[c])):
             if rng.random() >= p_on:
                 continue
-            faces = [q for q in faces_of[c] if q not in used_faces and face_ok(q, V, E, P, *geom[q])]
+            faces = [q for q in faces_of[c]
+                     if q not in used_faces and face_ok(q, V, E, P, *geom[q])]
             rng.shuffle(faces)
             for q in faces:
                 fc = geom[q][0]
@@ -190,13 +193,13 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
                 near = tree.query_ball_point(fc, cfg["capture"])
                 near.sort(key=lambda i: np.linalg.norm(tree.data[i] - fc))
                 best = next((int(ids[i]) for i in near
-                             if used_nodes[int(ids[i])] < m_node and np.dot(tree.data[i] - fc, out) > 0), None)
-                # CHANGED 2026-11-24: was `if int(ids[i]) not in used_nodes and ...`
+                             if used_nodes[int(ids[i])] < m_node
+                             and np.dot(tree.data[i] - fc, out) > 0), None)
                 if best is not None:
                     links.append((q, best))
                     per_cell[c].append((q, best))
                     used_faces.add(q)
-                    used_nodes[best] += 1   # CHANGED 2026-11-24: was used_nodes.add(best)
+                    used_nodes[best] += 1
                     stats["formed"] += 1
                     break
 

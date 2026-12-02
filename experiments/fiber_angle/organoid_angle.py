@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
 """
-organoid_angle.py -- in the organoid runs, which fibers push back on the organoid and which hold its linkers
-hardest, by fiber angle?
+organoid_angle.py -- in the organoid runs, which fibers push back on the organoid and which hold its
+linkers hardest, by fiber angle?
 
-Reads runs/<run>/frames.pkl at t = 90, 100, ..., 130 for long_ecm_p1.0_s7-9 and long_ecm_p0.7_s7-9 (cells
-grow, no pulling; contact k = 50, range 0.2; linkers ks = 10, rest 1.5).
-Push: the organoid surface is the frame's 'surf' faces (between a real cell and the medium), split into fan
-  triangles (face centre + two neighbouring corners, as in the engine), each normal pointing away from its own
-  cell's centre. Test points every <= 0.5 along each nearby fiber segment ('fibers'); a point outside the
-  organoid and closer than 0.2 to the surface gets the engine's contact force 50 ds (0.2 - d)
-  (Energy/CellFiberContact.cpp; there a point whose nearest surface point is on a face edge is placed in or
-  out by ray counting, here by the nearest triangle's normal). psi = angle between the segment and that
-  triangle's normal (|cos psi| = 1 end-on, 0 lying flat).
-Stretch: mean strain (l - l0)/l0 of segments whose midpoint is outside and within 1.5 of the surface, by psi.
-Pull: each linker ('links': face centre -> fiber node) has tension 10 (length - rest); its alignment is the
-  largest |cos| between the linker and the fiber segments at its node (1 = pulls along a fiber, 0 = pulls it
-  sideways).
-Output: results/organoid_angle.csv (push and stretch by run, t and |cos| bin), results/organoid_links.csv
-(one row per linker and frame) and a summary on stdout.
+Reads runs/<run>/frames.pkl at t = 90, 100, ..., 130 for long_ecm_p1.0_s7-9 and
+long_ecm_p0.7_s7-9 (cells grow, no pulling; contact k = 50, range 0.2; linkers ks = 10, rest 1.5).
+Push: the organoid surface is the frame's 'surf' faces (between a real cell and the medium), split
+  into fan triangles (face center + two neighboring corners, as in the engine), each normal
+  pointing away from its own cell's center. Test points every <= 0.5 along each nearby fiber
+  segment ('fibers'); a point outside the organoid and closer than 0.2 to the surface gets the
+  engine's contact force 50 ds (0.2 - d) (Energy/CellFiberContact.cpp; there a point whose nearest
+  surface point is on a face edge is placed in or out by ray counting, here by the nearest
+  triangle's normal). psi = angle between the segment and that triangle's normal (|cos psi| = 1
+  end-on, 0 lying flat).
+Stretch: mean strain (l - l0)/l0 of segments whose midpoint is outside and within 1.5 of the
+  surface, by psi.
+Pull: each linker ('links': face center -> fiber node) has tension 10 (length - rest); its
+  alignment is the largest |cos| between the linker and the fiber segments at its node (1 = pulls
+  along a fiber, 0 = pulls it sideways).
+Output: results/organoid_angle.csv (push and stretch by run, t and |cos| bin),
+results/organoid_links.csv (one row per linker and frame) and a summary on stdout.
     python3 experiments/fiber_angle/organoid_angle.py
 """
 import json
@@ -42,7 +44,9 @@ def dot(u, v):
 
 
 def closest_on_tri(p, a, b, c):
-    """Closest point to p on triangle (a, b, c), row by row (Ericson, Real-Time Collision Detection 5.1.5)."""
+    """Closest point to p on triangle (a, b, c), row by row.
+
+    Ericson, Real-Time Collision Detection, 5.1.5."""
     ab, ac = b - a, c - a
     d1, d2 = dot(ab, p - a), dot(ac, p - a)
     d3, d4 = dot(ab, p - b), dot(ac, p - b)
@@ -87,13 +91,15 @@ class Surface:
                 N.append(n if n @ (ctr - cc) >= 0 else -n)
         self.A, self.B, self.C, self.N = map(np.array, (A, B, C, N))
         cen = (self.A + self.B + self.C) / 3
-        self.rad = float(np.max(np.linalg.norm(np.stack([self.A, self.B, self.C], 1) - cen[:, None], axis=2)))
+        corners = np.stack([self.A, self.B, self.C], 1)
+        self.rad = float(np.max(np.linalg.norm(corners - cen[:, None], axis=2)))
         self.tree = cKDTree(cen)
-        self.area = float(0.5 * np.linalg.norm(np.cross(self.B - self.A, self.C - self.A), axis=1).sum())
+        cross = np.cross(self.B - self.A, self.C - self.A)
+        self.area = float(0.5 * np.linalg.norm(cross, axis=1).sum())
 
     def nearest(self, x, reach):
-        """For points x: distance to the surface, nearest triangle and point, and whether x is outside.
-        Points with no triangle within `reach` get distance inf."""
+        """For points x: distance to the surface, nearest triangle and point, and whether x is
+        outside. Points with no triangle within `reach` get distance inf."""
         D = np.full(len(x), np.inf)
         T = np.zeros(len(x), int)
         Q = np.zeros_like(x)
@@ -141,9 +147,11 @@ def frame_rows(fr, run, cfg):
     rows = []
     for k in range(5):
         sel, ss = b == k, shell & (bm == k)
-        rows.append(dict(run=run, p=run.split("_p")[1][:3], t=fr["t"], bin=k, P_contact=F_tot / S.area,
-                         F=float(f[sel].sum()), F_share=float(f[sel].sum()) / F_tot if F_tot > 0 else np.nan,
-                         contact_len=float(ds[on & sel].sum()), near_len=float(ds[near & sel].sum()),
+        rows.append(dict(run=run, p=run.split("_p")[1][:3], t=fr["t"], bin=k,
+                         P_contact=F_tot / S.area, F=float(f[sel].sum()),
+                         F_share=float(f[sel].sum()) / F_tot if F_tot > 0 else np.nan,
+                         contact_len=float(ds[on & sel].sum()),
+                         near_len=float(ds[near & sel].sum()),
                          n_inside_close=int((~out & (D < RANGE)).sum()),
                          strain_mean=float(fr["fiber_strain"][ss].mean()) if ss.any() else np.nan,
                          strain_n=int(ss.sum())))
@@ -160,17 +168,20 @@ def frame_rows(fr, run, cfg):
         L = np.linalg.norm(bb - a)
         if not segs or L < 1e-9:
             continue
-        links.append(dict(run=run, p=run.split("_p")[1][:3], t=fr["t"], align=float(np.max(np.abs(tdir[segs] @ ((bb - a) / L)))),
+        align = float(np.max(np.abs(tdir[segs] @ ((bb - a) / L))))
+        links.append(dict(run=run, p=run.split("_p")[1][:3], t=fr["t"], align=align,
                           tension=cfg["link"][1] * (L - rest), length=L, n_seg=len(segs)))
     return rows, links
 
 
 def main():
+    """Measure every run and frame, write the csvs and print the summary."""
     rows, links = [], []
     for run in RUNS:
         path = os.path.join(ROOT, "runs", run)
         cfg = json.load(open(os.path.join(path, "config.json")))
-        frames = {round(f["t"]): f for f in pickle.load(open(os.path.join(path, "frames.pkl"), "rb"))}
+        with open(os.path.join(path, "frames.pkl"), "rb") as fh:
+            frames = {round(f["t"]): f for f in pickle.load(fh)}
         for t in TIMES:
             r, lk = frame_rows(frames[t], run, cfg)
             rows += r
@@ -181,22 +192,27 @@ def main():
     d.to_csv(os.path.join(HERE, "results", "organoid_angle.csv"), index=False)
     L.to_csv(os.path.join(HERE, "results", "organoid_links.csv"), index=False)
 
-    print("\nPUSH (contact), pooled over 3 seeds and t = 90-130. Bins of |cos psi|: 0-.2 .2-.4 .4-.6 .6-.8 .8-1"
-          " (left = lying flat, right = end-on)")
+    print("\nPUSH (contact), pooled over 3 seeds and t = 90-130. "
+          "Bins of |cos psi|: 0-.2 .2-.4 .4-.6 .6-.8 .8-1 (left = lying flat, right = end-on)")
     for p, g in d.groupby("p", sort=False):
         s = g.groupby("bin")[["F", "contact_len", "near_len"]].sum()
-        print(f"  p={p}: contact pressure {g.groupby(['run', 't'])['P_contact'].first().mean():.4f} "
+        pressure = g.groupby(['run', 't'])['P_contact'].first().mean()
+        print(f"  p={p}: contact pressure {pressure:.4f} "
               f"(mean over frames); points inside the organoid within 0.2: "
               f"{g.groupby(['run', 't'])['n_inside_close'].first().sum()}")
         print("    share of push-back       " + " ".join(f"{q:.2f}" for q in s["F"] / s["F"].sum()))
-        print("    share of contact length  " + " ".join(f"{q:.2f}" for q in s["contact_len"] / s["contact_len"].sum()))
-        print("    share of fiber within 1  " + " ".join(f"{q:.2f}" for q in s["near_len"] / s["near_len"].sum()))
-        print("    push per contact length  " + " ".join(f"{q:.2f}" for q in s["F"] / s["contact_len"].replace(0, np.nan)))
-        st = g.groupby("bin").apply(lambda q: np.average(q["strain_mean"].fillna(0), weights=q["strain_n"])
+        print("    share of contact length  "
+              + " ".join(f"{q:.2f}" for q in s["contact_len"] / s["contact_len"].sum()))
+        print("    share of fiber within 1  "
+              + " ".join(f"{q:.2f}" for q in s["near_len"] / s["near_len"].sum()))
+        print("    push per contact length  "
+              + " ".join(f"{q:.2f}" for q in s["F"] / s["contact_len"].replace(0, np.nan)))
+        st = g.groupby("bin").apply(lambda q: np.average(q["strain_mean"].fillna(0),
+                                                         weights=q["strain_n"])
                                     if q["strain_n"].sum() else np.nan)
         print("    mean strain within 1.5   " + " ".join(f"{q:+.4f}" for q in st))
-    print("\nPULL (linkers): mean tension by alignment bin 0-.2 .2-.4 .4-.6 .6-.8 .8-1 (right = pulls along a fiber);"
-          " Spearman rho(alignment, tension) per run")
+    print("\nPULL (linkers): mean tension by alignment bin 0-.2 .2-.4 .4-.6 .6-.8 .8-1 "
+          "(right = pulls along a fiber); Spearman rho(alignment, tension) per run")
     for p, g in L.groupby("p", sort=False):
         bins = np.clip(np.digitize(g["align"], EDGES) - 1, 0, 4)
         m = g.groupby(bins)["tension"].agg(["mean", "size"])

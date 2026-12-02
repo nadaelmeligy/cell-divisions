@@ -1,4 +1,10 @@
-"""Compare radial fiber alignment on identical, saved simulation snapshots."""
+"""Compare ways of measuring radial fiber alignment on the same saved snapshots.
+
+Prints one CSV row per run and time: the movie's midpoint measure, length-weighted and endpoint
+variants, and the measure of the original analysis scripts (cellCenter.txt origin, fixed radial
+bins). Reads runs/ecm_p*_s7, long_ecm_p*_s7 and extended_ecm_p*_s7.
+    python3 experiments/alignment/compare_alignment.py
+"""
 from pathlib import Path
 import pickle
 import sys
@@ -7,10 +13,11 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-import growthviz as gv
+from toolbox import growthViz as gv  # noqa: E402
 
 
 def segment_fields(ecm_path):
+    """Start, end, unit direction and length of every fiber segment that does not wrap the box."""
     nodes, _, fibers = gv.read_ecm(ecm_path)
     pairs = [(a, b) for fiber in fibers for a, b in zip(fiber, fiber[1:])]
     a, b = (np.array([nodes[pair[j]] for pair in pairs]) for j in (0, 1))
@@ -21,7 +28,7 @@ def segment_fields(ecm_path):
 
 
 def original_center(topo_path):
-    """Recreate the cellCenter.txt origin used by Shabeeb, from the saved mesh."""
+    """Recreate the cellCenter.txt origin of the original analysis scripts from the saved mesh."""
     vertices, edges, faces, cells = gv.read_topo(topo_path)
     centers = []
     for face_ids, cell_type in cells.values():
@@ -36,6 +43,7 @@ def original_center(topo_path):
 
 
 def projection(a, b, direction, center, *, midpoint):
+    """Distance from center and cos^2 to the radial direction, at the midpoint or nearer end."""
     if midpoint:
         position = (a + b) / 2
     else:
@@ -48,6 +56,7 @@ def projection(a, b, direction, center, *, midpoint):
 
 
 def measure(r, cos2, radius, lengths=None):
+    """S = 1.5 <cos^2> - 0.5 in the shell radius to radius + 2, and the number of segments."""
     in_shell = (r >= radius) & (r < radius + 2)
     if not in_shell.any():
         return np.nan, 0
@@ -56,6 +65,7 @@ def measure(r, cos2, radius, lengths=None):
 
 
 def compare(run, time):
+    """All alignment variants for one run and time."""
     with (run / "frames.pkl").open("rb") as f:
         frame = next(fr for fr in pickle.load(f) if fr["t"] == time)
     tag = f"{time:07d}"

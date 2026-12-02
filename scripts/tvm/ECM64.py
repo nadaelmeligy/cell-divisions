@@ -31,20 +31,15 @@ import numpy as np
 import networkx as nx
 import sys
 
-# CHANGED 2026-11: three optional command-line flags. Without them the script is unchanged.
-#   --hole-radius R   radius of the hole cut for the organoid (default 5.5, the old typed-in value)
-#   --p P             probability that each lattice bond is kept, i.e. how connected the gel is
-#                     (default 0.80, the old typed-in value; 1 keeps every bond)
-#   --seed S          seed for the random removal of bonds, so the same gel can be made again
-#                     (since 2026-11-19 exactly: the loop-breaking step used to pick from a set
-#                     ordered by memory address, which changed about 0.03% of segments per run).
-#                     With one seed, the gels for different p are nearly nested: the bond removal
-#                     uses one random number per bond, so a bond kept at p = 0.7 is also kept at
-#                     0.8, 0.9 and 1. The later step that cuts closed fiber loops at a random place
-#                     differs between gels, so about 3% of segments differ (checked for seed 7).
-#   --p-left P        bonds whose midpoint has x < 0 are kept with probability P instead (the x > 0
-#                     half keeps --p): a gel that is looser or tighter on one side.
-# The flags are taken out of sys.argv, so "python ECM64.py" and "python ECM64.py docker" work as before.
+# Optional command-line flags (without them the script behaves as before):
+#   --hole-radius R   radius of the hole cut for the spheroid (default 5.5)
+#   --p P             probability that each lattice bond is kept (default 0.80; 1 keeps every bond)
+#   --seed S          seed for the random removal of bonds, so the same gel can be made again.
+#                     With one seed the gels for different p are nearly nested (one random number
+#                     per bond); the step that cuts closed fiber loops differs between them.
+#   --p-left P        bonds whose midpoint has x < 0 are kept with probability P instead of --p:
+#                     a gel that is looser or tighter on one side.
+# The flags are taken out of sys.argv, so "python ECM64.py" and "python ECM64.py docker" still work.
 HOLE_RADIUS = 5.5
 BOND_PROBABILITY = 0.80
 def _pop_flag(name, cast):
@@ -63,9 +58,6 @@ if _p is not None:
 _seed = _pop_flag("--seed", int)
 if _seed is not None:
     np.random.seed(_seed)
-# CHANGED 2026-11: --p-left P keeps bonds whose midpoint has x < 0 with probability P instead of --p,
-# to make a gel that is looser (or tighter) on one side. With one seed the x < 0 half is then exactly
-# the gel of --p P and the x > 0 half exactly the gel of --p (one random number per bond, fixed order).
 P_LEFT = _pop_flag("--p-left", float)
 
 class Vertex:
@@ -136,7 +128,6 @@ class Cube:
         self.edges.append(edge)
 
 def main():
-    # CHANGED 2026-11: bond probability from the --p flag (default 0.80). Old: p = 0.80
     p = BOND_PROBABILITY
     Nx, Ny, Nz = (19, 19, 19) #(16+3)
     l0 = 4.0 #halve this
@@ -171,11 +162,7 @@ def main():
     #         for edge in cube.edges:
     #             edge.on = True
 
-    # CHANGED 2026-11: the hole radius was typed in as 5.5, which fits the 243-cell organoid
-    # (outer corners at about 5). For the 29-cell organoid the gel then starts more than 3 away
-    # from every cell face, and the engine only links a face to fiber points within 3, so no
-    # linker could ever form. Now it is the --hole-radius flag (default 5.5).
-    # Old: if np.sqrt(x*x+y*y+z*z) < 5.5:
+    # 5.5 fits the 243-cell spheroid; smaller spheroids need a smaller hole to reach the gel
     for pVertex in phantomVertices:
         x, y, z = pVertex.position
         if np.sqrt(x*x+y*y+z*z) < HOLE_RADIUS:
@@ -204,11 +191,9 @@ def main():
     # dilute edges
     for edge in edges:
         if edge.on:
-            # CHANGED 2026-11: with --p-left, bonds with midpoint x < 0 use that probability.
-            # Old: if np.random.uniform() < p:
-            # CHANGED 2026-11-19: the side comes from the minimum-image midpoint, and bonds on the two planes
-            # between the halves (x = 0 and the periodic edge x = +-32) get the mean probability, so that
-            # swapping --p and --p-left gives mirror-image gels. Before, both planes went to the --p half.
+            # with --p-left, bonds whose minimum-image midpoint has x < 0 use that probability;
+            # bonds on the planes between the halves (x = 0 and x = +-32) get the mean, so that
+            # swapping --p and --p-left gives mirror-image gels
             p_edge = p
             if P_LEFT is not None:
                 box = lk * l0
@@ -439,10 +424,9 @@ def fibersClassification(phantomVertices, edges):
                 if edge.end:
                     ends.append(edge)
             if len(ends) == 0:
-                # CHANGED 2026-11-19: pick from the component sorted by vertex ids, so the same --seed gives the
-                # same gel (a set of Edge objects is ordered by memory address, which changes from run to run).
-                # Old: list(component)[np.random.randint(len(component))].on = False
-                order = sorted(component, key=lambda e: tuple(sorted((e.vertices[0].id, e.vertices[1].id))))
+                # sort by vertex ids so the same --seed gives the same gel
+                order = sorted(component,
+                               key=lambda e: tuple(sorted((e.vertices[0].id, e.vertices[1].id))))
                 order[np.random.randint(len(order))].on = False
     G = nx.Graph()
     for edge in edges:
