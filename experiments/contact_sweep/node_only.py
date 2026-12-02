@@ -20,6 +20,7 @@ Measured: S of the same strands (midpoints starting 3.15 .. 5.15 from the center
 experiments/alignment, and the push-back.
 Writes results/node_only.csv.   Usage: python3 experiments/contact_sweep/node_only.py
 """
+
 import csv
 import os
 import sys
@@ -33,7 +34,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "ecm_connectivity"))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_angle"))
 import cavity_expansion as ce  # noqa: E402
-import cavity_angle as ca      # noqa: E402
+import cavity_angle as ca  # noqa: E402
 
 ce.RANGE, ce.BEND = 0.2, "original"
 COLLAGEN = os.path.join(ROOT, "experiments", "ecm_connectivity", "inputs", "p1.0_seed7", "ECM.topo")
@@ -51,6 +52,7 @@ def node_only_samples(self, segs):
 
 class MeshGel(ce.Gel):
     """ce.Gel for single-bond strands with no bending (as experiments/matrigel/ball_cohort.py)."""
+
     def __init__(self, path, R_far, clamp_width, kw, h):
         nodes, _, fibers = ce.gv.read_ecm(path)
         ids = sorted(nodes)
@@ -101,16 +103,23 @@ for name in ("collagen", "mesh10"):
             mi = 3000 if s_i == len(steps) - 1 else 600
             gel.R = Rs
             gel.select_samples(gel.full(x), Rs)
-            x = minimize(gel.fun, x, jac=True, method="L-BFGS-B",
-                         options=dict(maxiter=mi, maxfun=2 * mi, gtol=1e-9, ftol=1e-16,
-                                      maxcor=30, maxls=50)).x
+            x = minimize(
+                gel.fun,
+                x,
+                jac=True,
+                method="L-BFGS-B",
+                options=dict(maxiter=mi, maxfun=2 * mi, gtol=1e-9, ftol=1e-16, maxcor=30, maxls=50),
+            ).x
         R_prev = R
         Y = gel.full(x)
         S_same, _ = S_of(gel, Y, sel=cohort)
         P = ca.split(gel, Y, R, name)[0]["P_total"]
         rows.append(dict(contact=contact, gel=name, R=R, S_same=S_same, P_total=P))
-        print(f"[{contact} | {name}] R={R:.1f} S_same={S_same:+.3f} P={P:.3f} "
-              f"{time.time() - tic:.0f}s", flush=True)
+        print(
+            f"[{contact} | {name}] R={R:.1f} S_same={S_same:+.3f} P={P:.3f} "
+            f"{time.time() - tic:.0f}s",
+            flush=True,
+        )
     with open(os.path.join(HERE, "results", "node_only.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

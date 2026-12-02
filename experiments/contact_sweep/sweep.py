@@ -21,6 +21,7 @@ Recorded at every R:
 Usage:  python3 experiments/contact_sweep/sweep.py K DELTA
         (one case; writes results/k{K}_d{DELTA}.csv)
 """
+
 import csv
 import os
 import sys
@@ -34,10 +35,10 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "ecm_connectivity"))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_angle"))
 import cavity_expansion as ce  # noqa: E402
-import cavity_angle as ca      # noqa: E402
+import cavity_angle as ca  # noqa: E402
 
 k, delta = float(sys.argv[1]), float(sys.argv[2])
-ce.RANGE = delta            # read by ce.Gel.parts and ca.split at call time
+ce.RANGE = delta  # read by ce.Gel.parts and ca.split at call time
 ce.BEND = "original"
 COLLAGEN = os.path.join(ROOT, "experiments", "ecm_connectivity", "inputs", "p1.0_seed7", "ECM.topo")
 gel = ce.Gel(COLLAGEN, 0.001, R_far=20.0, kw=k, h=0.4)
@@ -66,20 +67,37 @@ for R in np.round(np.arange(3.0, 6.6 + 1e-9, 0.6), 4):
         mi = 3000 if s_i == len(steps) - 1 else 600
         gel.R = Rs
         gel.select_samples(gel.full(x), Rs)
-        x = minimize(gel.fun, x, jac=True, method="L-BFGS-B",
-                     options=dict(maxiter=mi, maxfun=2 * mi, gtol=1e-9, ftol=1e-16,
-                                  maxcor=30, maxls=50)).x
+        x = minimize(
+            gel.fun,
+            x,
+            jac=True,
+            method="L-BFGS-B",
+            options=dict(maxiter=mi, maxfun=2 * mi, gtol=1e-9, ftol=1e-16, maxcor=30, maxls=50),
+        ).x
     R_prev = R
     Y = gel.full(x)
     split = ca.split(gel, Y, R, f"k{k:g}_d{delta:g}")
     S, n = shell_S(Y, R)
     _, _, _, _, info = gel.parts(Y, R)
-    rows.append(dict(k=k, delta=delta, R=R, cav_strain=round((R - ce.R_HOLE) / ce.R_HOLE, 3),
-                     S_shell=S, n_shell=n, flat_push=split[0]["F_share"],
-                     P_total=split[0]["P_total"], pen_max=info.get("pen_max", np.nan)))
-    print(f"[k={k:g} d={delta:g}] R={R:.1f} S_shell={S:+.3f} (start {S0:+.3f}) "
-          f"flat_push={split[0]['F_share']:.2f} "
-          f"P={split[0]['P_total']:.3e} {time.time() - tic:.0f}s", flush=True)
+    rows.append(
+        dict(
+            k=k,
+            delta=delta,
+            R=R,
+            cav_strain=round((R - ce.R_HOLE) / ce.R_HOLE, 3),
+            S_shell=S,
+            n_shell=n,
+            flat_push=split[0]["F_share"],
+            P_total=split[0]["P_total"],
+            pen_max=info.get("pen_max", np.nan),
+        )
+    )
+    print(
+        f"[k={k:g} d={delta:g}] R={R:.1f} S_shell={S:+.3f} (start {S0:+.3f}) "
+        f"flat_push={split[0]['F_share']:.2f} "
+        f"P={split[0]['P_total']:.3e} {time.time() - tic:.0f}s",
+        flush=True,
+    )
     with open(out, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

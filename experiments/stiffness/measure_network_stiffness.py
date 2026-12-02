@@ -20,6 +20,7 @@ shear stiffness at small strain; making it Matrigel-like needs a larger kb (or m
         --kb 0.001 0.1 1
 L-BFGS stops after --maxiter steps, so the printed G is an upper bound (it can only go down).
 """
+
 import argparse
 import sys
 import time
@@ -39,8 +40,9 @@ def build(path, L):
     idx = {i: k for k, i in enumerate(ids)}
     X = np.array([nodes[i] for i in ids])
     bonds = np.array([(idx[a], idx[b]) for f in fibers for a, b in zip(f[:-1], f[1:])])
-    bends = np.array([(idx[a], idx[b], idx[c]) for f in fibers
-                      for a, b, c in zip(f[:-2], f[1:-1], f[2:])])
+    bends = np.array(
+        [(idx[a], idx[b], idx[c]) for f in fibers for a, b, c in zip(f[:-2], f[1:-1], f[2:])]
+    )
     # which periodic image each bond / bend arm crosses into, taken from the unsheared network
     nb = np.round((X[bonds[:, 1]] - X[bonds[:, 0]]) / L)
     nu = np.round((X[bends[:, 0]] - X[bends[:, 1]]) / L)
@@ -72,8 +74,8 @@ def energy_grad(x, gamma, L, bonds, bends, nb, nu, nv, ks, l0, kb):
         cos = np.sum(u * v, axis=1) / (lu * lv)
         E += 0.5 * kb * np.sum((cos + 1) ** 2)
         pref = (kb * (cos + 1))[:, None]
-        du = pref * (v / (lu * lv)[:, None] - (cos / lu ** 2)[:, None] * u)
-        dv = pref * (u / (lu * lv)[:, None] - (cos / lv ** 2)[:, None] * v)
+        du = pref * (v / (lu * lv)[:, None] - (cos / lu**2)[:, None] * u)
+        dv = pref * (u / (lu * lv)[:, None] - (cos / lv**2)[:, None] * v)
         np.add.at(g, bends[:, 0], du)
         np.add.at(g, bends[:, 2], dv)
         np.add.at(g, bends[:, 1], -du - dv)
@@ -84,24 +86,37 @@ def shear_modulus(path, ks=10.0, l0=2.8284271, kb=0.001, L=64.0, gamma=0.01, max
     """Relaxed and affine G, number of nodes and bonds per node."""
     X, bonds, bends, nb, nu, nv = build(path, L)
     args = (L, bonds, bends, nb, nu, nv, ks, l0, kb)
-    V = L ** 3
+    V = L**3
     # reference: relax the unsheared network first (an input taken from a run is not at rest)
-    r0 = minimize(energy_grad, X.ravel(), args=(0.0,) + args, jac=True, method="L-BFGS-B",
-                  options=dict(maxiter=maxiter, gtol=1e-12, ftol=1e-16, maxcor=20))
+    r0 = minimize(
+        energy_grad,
+        X.ravel(),
+        args=(0.0,) + args,
+        jac=True,
+        method="L-BFGS-B",
+        options=dict(maxiter=maxiter, gtol=1e-12, ftol=1e-16, maxcor=20),
+    )
     X0 = r0.x.reshape(-1, 3)
     Xs = X0.copy()
-    Xs[:, 0] += gamma * Xs[:, 2]          # affine start
+    Xs[:, 0] += gamma * Xs[:, 2]  # affine start
     E_affine = energy_grad(Xs.ravel(), gamma, *args)[0]
-    r1 = minimize(energy_grad, Xs.ravel(), args=(gamma,) + args, jac=True, method="L-BFGS-B",
-                  options=dict(maxiter=maxiter, gtol=1e-12, ftol=1e-16, maxcor=20))
-    G = 2 * (r1.fun - r0.fun) / (gamma ** 2 * V)
-    G_affine = 2 * (E_affine - r0.fun) / (gamma ** 2 * V)
+    r1 = minimize(
+        energy_grad,
+        Xs.ravel(),
+        args=(gamma,) + args,
+        jac=True,
+        method="L-BFGS-B",
+        options=dict(maxiter=maxiter, gtol=1e-12, ftol=1e-16, maxcor=20),
+    )
+    G = 2 * (r1.fun - r0.fun) / (gamma**2 * V)
+    G_affine = 2 * (E_affine - r0.fun) / (gamma**2 * V)
     return G, G_affine, len(X), 2 * len(bonds) / len(X)
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("ecm", nargs="?", default="sample_init_29cells/ECM.topo")
     ap.add_argument("--ks", type=float, default=10.0)
     ap.add_argument("--kb", type=float, nargs="+", default=[0.001])
@@ -112,5 +127,8 @@ if __name__ == "__main__":
     for kb in a.kb:
         tic = time.time()
         G, Ga, n, z = shear_modulus(a.ecm, a.ks, a.l0, kb, a.box, maxiter=a.maxiter)
-        print(f"ks={a.ks:g} kb={kb:g}: G <= {G:.3g}   (affine G {Ga:.3g}; {n} nodes, "
-              f"{z:.2f} bonds per node; {time.time() - tic:.0f}s)", flush=True)
+        print(
+            f"ks={a.ks:g} kb={kb:g}: G <= {G:.3g}   (affine G {Ga:.3g}; {n} nodes, "
+            f"{z:.2f} bonds per node; {time.time() - tic:.0f}s)",
+            flush=True,
+        )

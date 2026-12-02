@@ -5,6 +5,7 @@ variants, and the measure of the original analysis scripts (cellCenter.txt origi
 bins). Reads runs/ecm_p*_s7, long_ecm_p*_s7 and extended_ecm_p*_s7.
     python3 experiments/alignment/compare_alignment.py
 """
+
 from pathlib import Path
 import pickle
 import sys
@@ -87,16 +88,32 @@ def compare(run, time):
     bin_index = np.argmin(np.abs(old_r[:, None] - bins), axis=1)
     nearest_shell = np.argmin(np.abs(bins - (radius + 1)))
     original_bin = (bin_index == nearest_shell) & (old_r >= bins[0]) & (old_r <= bins[-1])
-    original_s = (1.5 * np.average(old_cos2[original_bin], weights=lengths[original_bin]) - 0.5
-                  if original_bin.any() else np.nan)
-    return (video, weighted_mid, end_same_set, end_same_center, reconstructed,
-            n_mid, n_end, n_old, radius, bins[nearest_shell], original_s)
+    original_s = (
+        1.5 * np.average(old_cos2[original_bin], weights=lengths[original_bin]) - 0.5
+        if original_bin.any()
+        else np.nan
+    )
+    return (
+        video,
+        weighted_mid,
+        end_same_set,
+        end_same_center,
+        reconstructed,
+        n_mid,
+        n_end,
+        n_old,
+        radius,
+        bins[nearest_shell],
+        original_s,
+    )
 
 
 if __name__ == "__main__":
-    print("run,t,midpoint_equal,midpoint_length_weighted,endpoint_angle_same_segments,"
-          "endpoint_selection_same_center,shabeeb_same_radial_bounds,N_midpoint,N_endpoint,"
-          "N_shabeeb,R,shabeeb_nearest_default_bin_radius,shabeeb_nearest_default_bin_S")
+    print(
+        "run,t,midpoint_equal,midpoint_length_weighted,endpoint_angle_same_segments,"
+        "endpoint_selection_same_center,shabeeb_same_radial_bounds,N_midpoint,N_endpoint,"
+        "N_shabeeb,R,shabeeb_nearest_default_bin_radius,shabeeb_nearest_default_bin_S"
+    )
     for p in ("1.0", "0.9", "0.8", "0.7"):
         for time in ((20, 40, 60, 80, 130, 160) if p in ("1.0", "0.7") else (80,)):
             prefix = "extended_" if time > 130 else "long_" if time > 80 else ""

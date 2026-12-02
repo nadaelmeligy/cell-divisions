@@ -11,6 +11,7 @@ run.log (the wall-clock seconds of the run), which is compared after blanking it
 
     python3 experiments/reference_checks/check_contact_grid.py BASE_TVM NEW_TVM [RUN_DIR]
 """
+
 import json
 import re
 import shutil
@@ -56,8 +57,9 @@ def run(engine, seg, extra_conf=None):
             fh.write(extra_conf + "\n")
     tic = time.perf_counter()
     with open(d / "stdout.txt", "w") as out:
-        subprocess.run([str(engine)], cwd=d, stdout=out, stderr=subprocess.STDOUT, check=True,
-                       timeout=7200)
+        subprocess.run(
+            [str(engine)], cwd=d, stdout=out, stderr=subprocess.STDOUT, check=True, timeout=7200
+        )
     return d, time.perf_counter() - tic
 
 
@@ -68,7 +70,7 @@ def contents(d):
         if f.name in ("stdout.txt", "conf"):
             continue
         b = f.read_bytes()
-        if f.name == "run.log":   # blank the wall-clock column (second column of the energy table)
+        if f.name == "run.log":  # blank the wall-clock column (second column of the energy table)
             # with the spaces after it: the column is fixed-width, so 6.1 and 12.8 pad differently
             b = re.sub(rb"(?m)^(\d+\.\d+\s+)\d+\.\d+\s+", rb"\1- ", b)
         out[f.name] = b
@@ -81,8 +83,11 @@ def main():
     run_dir = Path(sys.argv[3]) if len(sys.argv) > 3 else ROOT / "runs" / "tao_all_on_p1_s7"
     seg, t0 = make_segment(run_dir)
     results = {}
-    for name, engine, extra in (("base", base, None), ("grid", new, None),
-                                ("brute", new, "contact_search brute")):
+    for name, engine, extra in (
+        ("base", base, None),
+        ("grid", new, None),
+        ("brute", new, "contact_search brute"),
+    ):
         d, secs = run(engine, seg, extra)
         results[name] = (contents(d), secs)
         shutil.rmtree(d)
@@ -95,8 +100,10 @@ def main():
         ok &= not diff
         verdict = "IDENTICAL" if not diff else "DIFFERENT: " + ", ".join(diff)
         print(f"{name:5s} vs base: {len(got)} files, {verdict}")
-    print("engine time for one unit from t = %g: base %.0f s, grid %.0f s, brute %.0f s"
-          % (t0, results["base"][1], results["grid"][1], results["brute"][1]))
+    print(
+        "engine time for one unit from t = %g: base %.0f s, grid %.0f s, brute %.0f s"
+        % (t0, results["base"][1], results["grid"][1], results["brute"][1])
+    )
     print("PASS" if ok else "FAIL")
     return 0 if ok else 1
 

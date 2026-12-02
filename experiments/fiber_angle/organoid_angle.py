@@ -22,6 +22,7 @@ Output: results/organoid_angle.csv (push and stretch by run, t and |cos| bin),
 results/organoid_links.csv (one row per linker and frame) and a summary on stdout.
     python3 experiments/fiber_angle/organoid_angle.py
 """
+
 import json
 import os
 import pickle
@@ -65,8 +66,10 @@ def closest_on_tri(p, a, b, c):
     put((vc <= 0) & (d1 >= 0) & (d3 <= 0), a + (d1 / safe(d1 - d3))[:, None] * ab)
     put((d6 >= 0) & (d5 <= d6), c)
     put((vb <= 0) & (d2 >= 0) & (d6 <= 0), a + (d2 / safe(d2 - d6))[:, None] * ac)
-    put((va <= 0) & (d4 - d3 >= 0) & (d5 - d6 >= 0),
-        b + ((d4 - d3) / safe((d4 - d3) + (d5 - d6)))[:, None] * (c - b))
+    put(
+        (va <= 0) & (d4 - d3 >= 0) & (d5 - d6 >= 0),
+        b + ((d4 - d3) / safe((d4 - d3) + (d5 - d6)))[:, None] * (c - b),
+    )
     s = safe(va + vb + vc)
     put(np.ones(len(p), bool), a + (vb / s)[:, None] * ab + (vc / s)[:, None] * ac)
     return q
@@ -104,7 +107,7 @@ class Surface:
         T = np.zeros(len(x), int)
         Q = np.zeros_like(x)
         for lo in range(0, len(x), 2000):
-            xs = x[lo:lo + 2000]
+            xs = x[lo : lo + 2000]
             cand = self.tree.query_ball_point(xs, self.rad + reach)
             cnt = np.array([len(c) for c in cand])
             if cnt.sum() == 0:
@@ -147,14 +150,22 @@ def frame_rows(fr, run, cfg):
     rows = []
     for k in range(5):
         sel, ss = b == k, shell & (bm == k)
-        rows.append(dict(run=run, p=run.split("_p")[1][:3], t=fr["t"], bin=k,
-                         P_contact=F_tot / S.area, F=float(f[sel].sum()),
-                         F_share=float(f[sel].sum()) / F_tot if F_tot > 0 else np.nan,
-                         contact_len=float(ds[on & sel].sum()),
-                         near_len=float(ds[near & sel].sum()),
-                         n_inside_close=int((~out & (D < RANGE)).sum()),
-                         strain_mean=float(fr["fiber_strain"][ss].mean()) if ss.any() else np.nan,
-                         strain_n=int(ss.sum())))
+        rows.append(
+            dict(
+                run=run,
+                p=run.split("_p")[1][:3],
+                t=fr["t"],
+                bin=k,
+                P_contact=F_tot / S.area,
+                F=float(f[sel].sum()),
+                F_share=float(f[sel].sum()) / F_tot if F_tot > 0 else np.nan,
+                contact_len=float(ds[on & sel].sum()),
+                near_len=float(ds[near & sel].sum()),
+                n_inside_close=int((~out & (D < RANGE)).sum()),
+                strain_mean=float(fr["fiber_strain"][ss].mean()) if ss.any() else np.nan,
+                strain_n=int(ss.sum()),
+            )
+        )
     # linkers
     key = lambda p: tuple(np.round(p, 6))  # noqa: E731
     at = {}
@@ -169,8 +180,17 @@ def frame_rows(fr, run, cfg):
         if not segs or L < 1e-9:
             continue
         align = float(np.max(np.abs(tdir[segs] @ ((bb - a) / L))))
-        links.append(dict(run=run, p=run.split("_p")[1][:3], t=fr["t"], align=align,
-                          tension=cfg["link"][1] * (L - rest), length=L, n_seg=len(segs)))
+        links.append(
+            dict(
+                run=run,
+                p=run.split("_p")[1][:3],
+                t=fr["t"],
+                align=align,
+                tension=cfg["link"][1] * (L - rest),
+                length=L,
+                n_seg=len(segs),
+            )
+        )
     return rows, links
 
 
@@ -192,33 +212,53 @@ def main():
     d.to_csv(os.path.join(HERE, "results", "organoid_angle.csv"), index=False)
     L.to_csv(os.path.join(HERE, "results", "organoid_links.csv"), index=False)
 
-    print("\nPUSH (contact), pooled over 3 seeds and t = 90-130. "
-          "Bins of |cos psi|: 0-.2 .2-.4 .4-.6 .6-.8 .8-1 (left = lying flat, right = end-on)")
+    print(
+        "\nPUSH (contact), pooled over 3 seeds and t = 90-130. "
+        "Bins of |cos psi|: 0-.2 .2-.4 .4-.6 .6-.8 .8-1 (left = lying flat, right = end-on)"
+    )
     for p, g in d.groupby("p", sort=False):
         s = g.groupby("bin")[["F", "contact_len", "near_len"]].sum()
         pressure = g.groupby(['run', 't'])['P_contact'].first().mean()
-        print(f"  p={p}: contact pressure {pressure:.4f} "
-              f"(mean over frames); points inside the organoid within 0.2: "
-              f"{g.groupby(['run', 't'])['n_inside_close'].first().sum()}")
+        print(
+            f"  p={p}: contact pressure {pressure:.4f} "
+            f"(mean over frames); points inside the organoid within 0.2: "
+            f"{g.groupby(['run', 't'])['n_inside_close'].first().sum()}"
+        )
         print("    share of push-back       " + " ".join(f"{q:.2f}" for q in s["F"] / s["F"].sum()))
-        print("    share of contact length  "
-              + " ".join(f"{q:.2f}" for q in s["contact_len"] / s["contact_len"].sum()))
-        print("    share of fiber within 1  "
-              + " ".join(f"{q:.2f}" for q in s["near_len"] / s["near_len"].sum()))
-        print("    push per contact length  "
-              + " ".join(f"{q:.2f}" for q in s["F"] / s["contact_len"].replace(0, np.nan)))
-        st = g.groupby("bin").apply(lambda q: np.average(q["strain_mean"].fillna(0),
-                                                         weights=q["strain_n"])
-                                    if q["strain_n"].sum() else np.nan)
+        print(
+            "    share of contact length  "
+            + " ".join(f"{q:.2f}" for q in s["contact_len"] / s["contact_len"].sum())
+        )
+        print(
+            "    share of fiber within 1  "
+            + " ".join(f"{q:.2f}" for q in s["near_len"] / s["near_len"].sum())
+        )
+        print(
+            "    push per contact length  "
+            + " ".join(f"{q:.2f}" for q in s["F"] / s["contact_len"].replace(0, np.nan))
+        )
+        st = g.groupby("bin").apply(
+            lambda q: (
+                np.average(q["strain_mean"].fillna(0), weights=q["strain_n"])
+                if q["strain_n"].sum()
+                else np.nan
+            )
+        )
         print("    mean strain within 1.5   " + " ".join(f"{q:+.4f}" for q in st))
-    print("\nPULL (linkers): mean tension by alignment bin 0-.2 .2-.4 .4-.6 .6-.8 .8-1 "
-          "(right = pulls along a fiber); Spearman rho(alignment, tension) per run")
+    print(
+        "\nPULL (linkers): mean tension by alignment bin 0-.2 .2-.4 .4-.6 .6-.8 .8-1 "
+        "(right = pulls along a fiber); Spearman rho(alignment, tension) per run"
+    )
     for p, g in L.groupby("p", sort=False):
         bins = np.clip(np.digitize(g["align"], EDGES) - 1, 0, 4)
         m = g.groupby(bins)["tension"].agg(["mean", "size"])
         rho = [spearmanr(q["align"], q["tension"])[0] for _, q in g.groupby("run")]
-        print(f"  p={p}: " + " ".join(f"{a:.3f}(n={n})" for a, n in zip(m["mean"], m["size"]))
-              + "   rho " + " ".join(f"{r:+.2f}" for r in rho))
+        print(
+            f"  p={p}: "
+            + " ".join(f"{a:.3f}(n={n})" for a, n in zip(m["mean"], m["size"]))
+            + "   rho "
+            + " ".join(f"{r:+.2f}" for r in rho)
+        )
 
 
 if __name__ == "__main__":

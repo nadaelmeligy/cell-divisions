@@ -17,6 +17,7 @@ value; it should not be converted to pascals.
 
     python3 experiments/stiffness/measure_tissue_stiffness.py sample_init_29cells/sample.topo
 """
+
 import argparse
 import sys
 from pathlib import Path
@@ -51,8 +52,9 @@ def build(path):
             L = loops[p]
             pcen = X[L].mean(axis=0)
             # one orientation per (cell, face): from the face's total vector area, not per triangle
-            area_vec = sum(np.cross(X[L[i]] - pcen, X[L[(i + 1) % len(L)]] - pcen)
-                           for i in range(len(L)))
+            area_vec = sum(
+                np.cross(X[L[i]] - pcen, X[L[(i + 1) % len(L)]] - pcen) for i in range(len(L))
+            )
             s = np.sign(np.dot(area_vec, pcen - cen))
             for i in range(len(L)):
                 tri.append((ci, L[i], L[(i + 1) % len(L)], pidx[p], s))
@@ -96,8 +98,14 @@ def energy_grad(x, Xfix, free, nc, tri, members, kv, v0, s0):
 
 def relax(X, free, *args):
     """Minimize the energy over the free vertices; returns (positions, energy, converged)."""
-    r = minimize(energy_grad, X[free].ravel(), args=(X, free) + args, jac=True, method="L-BFGS-B",
-                 options=dict(maxiter=50000, gtol=1e-9))
+    r = minimize(
+        energy_grad,
+        X[free].ravel(),
+        args=(X, free) + args,
+        jac=True,
+        method="L-BFGS-B",
+        options=dict(maxiter=50000, gtol=1e-9),
+    )
     Y = X.copy()
     Y[free] = r.x.reshape(-1, 3)
     return Y, r.fun, r.success
@@ -121,17 +129,25 @@ def shear_modulus(path, kv=10.0, v0=1.0, shape_index=5.2, gamma=0.01):
     s = tri[:, 4]
     a, b, pi = tri[:, 1].astype(int), tri[:, 2].astype(int), tri[:, 3].astype(int)
     Vtot = np.sum(s * np.einsum("ij,ij->i", X0[a], np.cross(X0[b], pcen[pi])) / 6.0)
-    return (energies[0] + energies[1] - 2 * E0) / (gamma ** 2 * Vtot), nc, ok
+    return (energies[0] + energies[1] - 2 * E0) / (gamma**2 * Vtot), nc, ok
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("topo", help="tissue topology file (.topo)")
-    ap.add_argument("--shape-index", type=float, nargs="+", default=[5.2],
-                    help="one or more shape indices S0 / V0^(2/3) (default 5.2)")
+    ap.add_argument(
+        "--shape-index",
+        type=float,
+        nargs="+",
+        default=[5.2],
+        help="one or more shape indices S0 / V0^(2/3) (default 5.2)",
+    )
     a = ap.parse_args()
     for si in a.shape_index:
         G, nc, ok = shear_modulus(a.topo, shape_index=si)
-        print(f"shape index {si}: tissue G about {G:.3g} (model units, rough; see docstring), "
-              f"cells = {nc}, converged = {ok}")
+        print(
+            f"shape index {si}: tissue G about {G:.3g} (model units, rough; see docstring), "
+            f"cells = {nc}, converged = {ok}"
+        )

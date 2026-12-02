@@ -39,6 +39,7 @@ synchronized.
 All parameters are in CONFIG below; the common ones can be changed on the command line
 (python3 run_growth.py --help). Needs Python 3.9+, numpy, scipy, matplotlib and ffmpeg.
 """
+
 import argparse
 import contextlib
 import csv
@@ -65,34 +66,34 @@ from toolbox import linkers  # noqa: E402
 
 CONFIG = dict(
     name="growth",
-    engine="build/tvm",               # the engine built by ./compile.sh
-    init_dir="sample_init_29cells",   # folder with sample.topo + ECM.topo to start from
-    restore_links=True,               # pass each run's linkers to the next one
+    engine="build/tvm",  # the engine built by ./compile.sh
+    init_dir="sample_init_29cells",  # folder with sample.topo + ECM.topo to start from
+    restore_links=True,  # pass each run's linkers to the next one
     seed=1,
     # --- time -------------------------------------------------------------------------
-    t_start=0,        # first time (whole number: the engine names its files by floor(t))
-    t_link=5.0,       # linkers are created, and growth starts, at this time
-    t_end=40.0,       # last time
-    segment=1,        # time units per engine run (whole number, same reason)
-    dt=0.005,         # engine time step
-    dtr=0.05,         # interval between neighbor-swap checks
+    t_start=0,  # first time (whole number: the engine names its files by floor(t))
+    t_link=5.0,  # linkers are created, and growth starts, at this time
+    t_end=40.0,  # last time
+    segment=1,  # time units per engine run (whole number, same reason)
+    dt=0.005,  # engine time step
+    dtr=0.05,  # interval between neighbor-swap checks
     reconnect_origin=None,
     engine_seed=None,
     validate_topology=True,
-    temperature=1e-4, # engine noise (conf "T")
+    temperature=1e-4,  # engine noise (conf "T")
     # --- cells ------------------------------------------------------------------------
     shape_index=5.2,  # S0 = shape_index * V0^(2/3): keeps the cell's shape stiffness as it grows
     kv=10.0,
     face_center_forces="legacy",
     # "attach" = passive linkers (rest length = length when attaching)
     link_rest="fixed",
-    V_birth=0.7,      # target volume of a newborn cell; division when V0 reaches 2 * V_birth
+    V_birth=0.7,  # target volume of a newborn cell; division when V0 reaches 2 * V_birth
     # --- growth law -------------------------------------------------------------------
-    growth_law="pressure",   # "pressure": rate = g max(0, 1 - P/P_h);  "constant": rate = g
-    doubling_time=20.0,      # doubling time of V0 for an unsqueezed cell (P = 0); g = ln 2 / this
-    P_h=6.0,                 # homeostatic pressure: growth stops at P >= P_h
+    growth_law="pressure",  # "pressure": rate = g max(0, 1 - P/P_h);  "constant": rate = g
+    doubling_time=20.0,  # doubling time of V0 for an unsqueezed cell (P = 0); g = ln 2 / this
+    P_h=6.0,  # homeostatic pressure: growth stops at P >= P_h
     # --- ECM and linkers (same meaning as the conf file) ------------------------------
-    fiber=(10.0, 2.8284271, 0.001),               # ks, l0, kb
+    fiber=(10.0, 2.8284271, 0.001),  # ks, l0, kb
     # N, ks, l0, l1, shrink speed, shrink start time (N caps the engine's own linkers)
     link=(40, 10.0, 1.5, 0.2, 0.004, 1000.0),
     # --- how linkers form, break and survive division (see toolbox/linkers.py) --------
@@ -100,26 +101,26 @@ CONFIG = dict(
     link_rules="biology",
     # contact area per linker: a surface cell holds min(4, max(1, round(A / link_area)))
     link_area=1.0,
-    link_max_per_cell=4,     # ... at most this many (adhesion number saturates at large area)
+    link_max_per_cell=4,  # ... at most this many (adhesion number saturates at large area)
     # k_on: an empty slot attaches (daughters re-attach within ~1 time unit).
     # k_off: a linker breaks (mean lifetime 10). The engine also removes a linker whose face is
     # deleted by a neighbor swap; that is counted separately.
-    k_on=1.0,                # per time unit
-    k_off=0.1,               # per time unit
-    capture=3.0,             # a face can grab any ECM node within this distance, outside the cell
+    k_on=1.0,  # per time unit
+    k_off=0.1,  # per time unit
+    capture=3.0,  # a face can grab any ECM node within this distance, outside the cell
     # How many linkers one ECM node may hold. 1 = the original rule (every collagen-like run). The
     # Matrigel-like mesh merges the 3 crosslink nodes of each lattice site into one node, so it uses
     # 3 to keep the binding slots per site (experiments/matrigel/README.md). Bookkeeping only: the
     # forces of several linkers on one node simply add (Energy/FiberLink.cpp).
     link_node_capacity=1,
     # --- cell-fiber contact (fibers cannot enter cells) --------------------------------
-    contact=(50.0, 0.2),     # k (per unit fiber length), range (fiber "thickness"). k = 0: off
+    contact=(50.0, 0.2),  # k (per unit fiber length), range (fiber "thickness"). k = 0: off
     # --- speed ------------------------------------------------------------------------
     # "memory" = divide_cells_memory (same divisions, no re-reading of the tissue for every cut);
     # "reload" = the original divide_cells, for checks
     division="memory",
     # --- output -----------------------------------------------------------------------
-    keep_raw=False,   # True keeps every file the engine writes (hundreds of MB)
+    keep_raw=False,  # True keeps every file the engine writes (hundreds of MB)
     # times whose 3 MB ECM file is kept, for later analysis
     ecm_snapshots=(5, 10, 20, 30, 40, 50, 60, 70, 80),
     movie=True,
@@ -129,9 +130,11 @@ CONFIG = dict(
 def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
 
+
 # ----------------------------------------------------------------------------------
 # engine I/O
 # ----------------------------------------------------------------------------------
+
 
 def link_rest_length(cfg, t, end_of_segment=False):
     """Linker rest length of the engine's shrink rule (Run.cpp) in one continuous run.
@@ -144,9 +147,9 @@ def link_rest_length(cfg, t, end_of_segment=False):
     if speed <= 0 or t < start - 1e-9 or (end_of_segment and t <= start + 1e-9):
         return l0
     if end_of_segment:
-        n = int(np.ceil((t - start) / 10.0 - 1e-6))        # decreases strictly before t
+        n = int(np.ceil((t - start) / 10.0 - 1e-6))  # decreases strictly before t
     else:
-        n = int(np.floor((t - start) / 10.0 + 1e-6)) + 1   # decreases at or before t
+        n = int(np.floor((t - start) / 10.0 + 1e-6)) + 1  # decreases at or before t
     return max(l1, l0 - speed * n)
 
 
@@ -161,30 +164,35 @@ def write_conf(folder, cfg, t0, t1, *, runtime_options=False):
         n_done = int(np.floor((t0 - start) / 10.0 + 1e-6)) + 1
         link[2] = link_rest_length(cfg, t0)
         link[5] = start + 10.0 * n_done
-        link[4] = min(speed, max(link[2] - l1, 0.0)) or speed   # the next decrease stops at l1
+        link[4] = min(speed, max(link[2] - l1, 0.0)) or speed  # the next decrease stops at l1
     if abs(cfg["t_link"] - 500.0) > 1e-9:
-        link.append(cfg["t_link"])   # optional 7th number; older engines accept only 6
+        link.append(cfg["t_link"])  # optional 7th number; older engines accept only 6
     num = lambda x: f"{x:.17g}"
     dump = "topo" if runtime_options and not cfg["keep_raw"] else "vtk"
-    lines = [f"time {num(t0)} {num(t1)} {num(cfg['dt'])}",
-             f"dump {dump} {num(cfg['segment'])}",
-             f"log {num(cfg['segment'])}",
-             "s0 5.2 1",
-             "Lth 0.02",
-             f"T {num(cfg['temperature'])}",
-             f"kv {num(cfg['kv'])}",
-             "box 64 64 64 p p p",
-             # 4th number only for the worm-like-chain bending (older engines accept 3 numbers)
-             "fiber " + " ".join(num(x) for x in cfg["fiber"])
-             + (" 1" if cfg.get("fiber_bend") == "wlc" else ""),
-             "link " + " ".join(num(x) for x in link)]
+    lines = [
+        f"time {num(t0)} {num(t1)} {num(cfg['dt'])}",
+        f"dump {dump} {num(cfg['segment'])}",
+        f"log {num(cfg['segment'])}",
+        "s0 5.2 1",
+        "Lth 0.02",
+        f"T {num(cfg['temperature'])}",
+        f"kv {num(cfg['kv'])}",
+        "box 64 64 64 p p p",
+        # 4th number only for the worm-like-chain bending (older engines accept 3 numbers)
+        "fiber "
+        + " ".join(num(x) for x in cfg["fiber"])
+        + (" 1" if cfg.get("fiber_bend") == "wlc" else ""),
+        "link " + " ".join(num(x) for x in link),
+    ]
     if runtime_options:
-        lines.extend([
-            f"dtr {num(cfg['dtr'])}",
-            f"reconnect_origin {num(cfg['reconnect_origin'])}",
-            f"seed {cfg['engine_seed'] if cfg['engine_seed'] is not None else cfg['seed']}",
-            f"validate_topology {'on' if cfg['validate_topology'] else 'off'}",
-        ])
+        lines.extend(
+            [
+                f"dtr {num(cfg['dtr'])}",
+                f"reconnect_origin {num(cfg['reconnect_origin'])}",
+                f"seed {cfg['engine_seed'] if cfg['engine_seed'] is not None else cfg['seed']}",
+                f"validate_topology {'on' if cfg['validate_topology'] else 'off'}",
+            ]
+        )
     if cfg["contact"][0] > 0:
         lines.append(f"contact {num(cfg['contact'][0])} {num(cfg['contact'][1])}")
     if cfg["link_rules"] == "biology":
@@ -192,7 +200,7 @@ def write_conf(folder, cfg, t0, t1, *, runtime_options=False):
     if cfg.get("face_center_forces") == "exact":
         lines.append("face_center_forces exact")
     if cfg.get("link_rest", "fixed") == "attach":
-        lines.append("link_rest attach")   # passive linkers
+        lines.append("link_rest attach")  # passive linkers
     (folder / "conf").write_text("\n".join(lines) + "\n")
 
 
@@ -209,8 +217,9 @@ def write_cell_parameters(folder, cfg, V0):
 def run_engine(folder, engine):
     """Run the engine in folder; raise if it fails or its log shows nan/inf."""
     with open(folder / "run.log", "w") as out:
-        res = subprocess.run([str(engine)], cwd=folder,
-                             stdout=out, stderr=subprocess.STDOUT, timeout=3600)
+        res = subprocess.run(
+            [str(engine)], cwd=folder, stdout=out, stderr=subprocess.STDOUT, timeout=3600
+        )
     text = (folder / "run.log").read_text()
     # "-nan" (glibc, e.g. on Condor) and "inf" also mean a blown-up segment
     blown_up = re.search(r"(?<![\w.])-?(nan|inf)(?![\w.])", text.lower())
@@ -218,9 +227,11 @@ def run_engine(folder, engine):
         raise RuntimeError(f"engine failed in {folder} (see run.log)")
     return text
 
+
 # ----------------------------------------------------------------------------------
 # division
 # ----------------------------------------------------------------------------------
+
 
 def check_division(topo_path, mother, daughters, vol_mother, messages, dicts=None):
     """Return (ok, reason, [vol_a, vol_b]).
@@ -271,6 +282,7 @@ def divide_cells(folder, topo_name, mothers, V0, rng):
     Returns (topology file to start the next segment from, number of divisions,
     {mother: (a, b)})."""
     from toolbox.cellDivision import cellDivision
+
     current, done, divisions = topo_name, 0, {}
     for k, m in enumerate(mothers):
         V, E, P, C = gv.read_topo(folder / current)
@@ -298,8 +310,9 @@ def divide_cells(folder, topo_name, mothers, V0, rng):
             out_name = f"divided_{k:02d}.topo"
             if "Error" not in buf.getvalue():
                 divider.sample.write_topo(out_name)
-                ok, why, vols = check_division(folder / out_name, m, divider.daughterCellIDs,
-                                               vol_m, buf.getvalue())
+                ok, why, vols = check_division(
+                    folder / out_name, m, divider.daughterCellIDs, vol_m, buf.getvalue()
+                )
             else:
                 why = buf.getvalue().strip().splitlines()[0]
             if ok:
@@ -326,8 +339,10 @@ def topo_dicts(sample):
 
     Same order (write_topo writes the dicts in insertion order) and the same numbers (17
     significant digits read back exactly)."""
-    V = {int(i): (float(v.position_[0]), float(v.position_[1]), float(v.position_[2]))
-         for i, v in sample.vertices_.items()}
+    V = {
+        int(i): (float(v.position_[0]), float(v.position_[1]), float(v.position_[2]))
+        for i, v in sample.vertices_.items()
+    }
     E = {int(i): (int(e.vertices_[0]), int(e.vertices_[1])) for i, e in sample.edges_.items()}
     P = {int(i): [int(x) for x in p.edges_] for i, p in sample.polygons_.items()}
     C = {int(i): ([int(x) for x in c.polygons_], int(c.type_)) for i, c in sample.cells_.items()}
@@ -364,8 +379,8 @@ def divide_cells_memory(folder, topo_name, mothers, V0, rng):
         s.time_ = 0
         s.set_config_dir(str(folder) + os.sep)
         s.set_file(name)
-        s.load_config()      # vertices, edges, faces, cells (the parse of Spheroid.from_config)
-        s.load_conf_file()   # box size
+        s.load_config()  # vertices, edges, faces, cells (the parse of Spheroid.from_config)
+        s.load_conf_file()  # box size
         return s
 
     current, done, divisions = topo_name, 0, {}
@@ -375,8 +390,9 @@ def divide_cells_memory(folder, topo_name, mothers, V0, rng):
     # Same test as load_cross_boundary_attributes: an edge longer than half the box.
     # (Never the case for an organoid in the middle of the box; a division never makes such an
     # edge.)
-    ends = np.array([[sample.vertices_[v].position_ for v in e.vertices_[:2]]
-                     for e in sample.edges_.values()])
+    ends = np.array(
+        [[sample.vertices_[v].position_ for v in e.vertices_[:2]] for e in sample.edges_.values()]
+    )
     if np.any(np.linalg.norm(ends[:, 0] - ends[:, 1], axis=1) > sample.boxSize_ / 2):
         return divide_cells(folder, topo_name, mothers, V0, rng)
     for k, m in enumerate(mothers):
@@ -402,7 +418,8 @@ def divide_cells_memory(folder, topo_name, mothers, V0, rng):
             for pid in sample.cells_[m].polygons_:
                 poly = sample.polygons_[pid]
                 poly.vertices_ = sample.resolve_polygon_edge_connectivity(
-                    [sample.edges_[e].vertices_ for e in poly.edges_])
+                    [sample.edges_[e].vertices_ for e in poly.edges_]
+                )
             divider = cellDivision()
             divider.sample = sample
             # cut through the true centroid -> ~equal halves
@@ -418,8 +435,14 @@ def divide_cells_memory(folder, topo_name, mothers, V0, rng):
             out_name = f"divided_{k:02d}.topo"
             if "Error" not in buf.getvalue():
                 divider.sample.write_topo(out_name)
-                ok, why, vols = check_division(folder / out_name, m, divider.daughterCellIDs,
-                                               vol_m, buf.getvalue(), dicts=topo_dicts(sample))
+                ok, why, vols = check_division(
+                    folder / out_name,
+                    m,
+                    divider.daughterCellIDs,
+                    vol_m,
+                    buf.getvalue(),
+                    dicts=topo_dicts(sample),
+                )
             else:
                 why = buf.getvalue().strip().splitlines()[0]
             if ok:
@@ -436,9 +459,11 @@ def divide_cells_memory(folder, topo_name, mothers, V0, rng):
         current, done = out_name, done + 1
     return current, done, divisions
 
+
 # ----------------------------------------------------------------------------------
 # main loop
 # ----------------------------------------------------------------------------------
+
 
 def growth_rate(cfg, P):
     """Growth rate of V0 at pressure P."""
@@ -462,16 +487,24 @@ def resolve_saved(value, src):
         return src / p
     if p.exists():
         return p
-    return src / p.parent.name / p.name   # an older run that was moved or copied
+    return src / p.parent.name / p.name  # an older run that was moved or copied
 
 
 def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
     """Run the growth loop for cfg and write everything to runs/<name>/."""
-    if any(not math.isfinite(t) or t != int(t)
-           for t in (cfg["t_start"], cfg["t_end"], cfg["segment"])) or cfg["segment"] <= 0:
+    if (
+        any(
+            not math.isfinite(t) or t != int(t)
+            for t in (cfg["t_start"], cfg["t_end"], cfg["segment"])
+        )
+        or cfg["segment"] <= 0
+    ):
         sys.exit("t_start, t_end and segment must be whole numbers, with segment > 0")
-    if not (math.isfinite(cfg["dt"]) and math.isfinite(cfg["dtr"]) and
-            0 < cfg["dt"] <= min(cfg["dtr"], cfg["segment"])):
+    if not (
+        math.isfinite(cfg["dt"])
+        and math.isfinite(cfg["dtr"])
+        and 0 < cfg["dt"] <= min(cfg["dtr"], cfg["segment"])
+    ):
         sys.exit("dt must be positive and no larger than dtr or the Python segment")
     for seed in (cfg["seed"], cfg["engine_seed"]):
         if seed is not None and not 0 <= seed < 2**64:
@@ -479,8 +512,10 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
     if cfg["reconnect_origin"] is None:
         cfg["reconnect_origin"] = cfg["t_start"]
     if cfg["link_rules"] == "biology" and not cfg["restore_links"]:
-        sys.exit("--no-restore-links needs --link-rules engine: with the biology rules the engine "
-                 "only gets linkers through links.input")
+        sys.exit(
+            "--no-restore-links needs --link-rules engine: with the biology rules the engine "
+            "only gets linkers through links.input"
+        )
     rng = np.random.default_rng(cfg["seed"])
     run_dir = ROOT / "runs" / cfg["name"]
     src = None
@@ -488,12 +523,15 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
         src = Path(cfg["start_from"])
         src = (src if src.is_absolute() or src.exists() else ROOT / src).resolve()
         if src == run_dir.resolve() or run_dir.resolve() in src.parents:
-            sys.exit("--start-from is the output folder itself; "
-                     "give the continued run a new --name")
+            sys.exit(
+                "--start-from is the output folder itself; " "give the continued run a new --name"
+            )
         st = json.loads((src / "state.json").read_text())
         if st["t"] >= cfg["t_end"] - 1e-9:
-            sys.exit(f"nothing to run: {src.name} is already at t = {st['t']:g}; "
-                     "give a larger --t-end")
+            sys.exit(
+                f"nothing to run: {src.name} is already at t = {st['t']:g}; "
+                "give a larger --t-end"
+            )
     if run_dir.exists():
         if not cfg["overwrite"]:
             sys.exit(f"{run_dir} exists; use --overwrite or another --name")
@@ -503,8 +541,13 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
     if not engine.exists():
         sys.exit(f"engine not found: {engine}  (run ./compile.sh)")
     # Supply placeholder file paths so binaries predating the probe exit cleanly.
-    probe = subprocess.run([str(engine), "--runtime-features", "-", "-"], cwd=run_dir,
-                           capture_output=True, text=True, timeout=10)
+    probe = subprocess.run(
+        [str(engine), "--runtime-features", "-", "-"],
+        cwd=run_dir,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
     features = probe.stdout.strip() if probe.returncode == 0 else ""
     # v2: passive linkers; v3: several linkers per ECM node
     runtime_options = features in ("tvm-runtime-v1", "tvm-runtime-v2", "tvm-runtime-v3")
@@ -513,8 +556,10 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
         sys.exit("This TVM binary does not support --link-rest attach (rebuild with ./compile.sh)")
     if cfg.get("link_node_capacity", 1) > 1 and features != "tvm-runtime-v3":
         # an older engine would silently drop the 2nd and 3rd linker on a node (Run::loadLinks)
-        sys.exit("This TVM binary keeps only one linker per ECM node: rebuild with ./compile.sh "
-                 "for --link-node-capacity > 1")
+        sys.exit(
+            "This TVM binary keeps only one linker per ECM node: rebuild with ./compile.sh "
+            "for --link-node-capacity > 1"
+        )
     if not runtime_options:
         if cfg["engine_seed"] is not None or not math.isclose(cfg["dtr"], 10 * cfg["dt"]):
             sys.exit("This TVM binary does not support --engine-seed or an independent --dtr")
@@ -533,9 +578,15 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
                 path = resolve_saved(st[key], src)
                 shutil.copy2(path, start / path.name)
                 files[key] = str(start / path.name)
-        state = dict(t=st["t"], topo=files["topo"], ecm=files["ecm"], links=files.get("links"),
-                     rng=files.get("rng"), V0={int(k): v for k, v in st["V0"].items()},
-                     links_seeded=st.get("links_seeded", False))
+        state = dict(
+            t=st["t"],
+            topo=files["topo"],
+            ecm=files["ecm"],
+            links=files.get("links"),
+            rng=files.get("rng"),
+            V0={int(k): v for k, v in st["V0"].items()},
+            links_seeded=st.get("links_seeded", False),
+        )
         if st.get("python_rng") is not None and not reset_python_rng:
             rng.bit_generator.state = st["python_rng"]
         with open(src / "frames.pkl", "rb") as f:
@@ -549,10 +600,18 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
     else:
         init = ROOT / cfg["init_dir"]
         _, _, _, C = gv.read_topo(init / "sample.topo")
-        V0 = {cid: cfg["V_birth"] * 2.0 ** rng.uniform(0.0, 0.95)
-              for cid, (_, typ) in C.items() if typ > 0}
-        state = dict(t=float(cfg["t_start"]), topo=str(init / "sample.topo"),
-                     ecm=str(init / "ECM.topo"), links=None, V0=V0)
+        V0 = {
+            cid: cfg["V_birth"] * 2.0 ** rng.uniform(0.0, 0.95)
+            for cid, (_, typ) in C.items()
+            if typ > 0
+        }
+        state = dict(
+            t=float(cfg["t_start"]),
+            topo=str(init / "sample.topo"),
+            ecm=str(init / "ECM.topo"),
+            links=None,
+            V0=V0,
+        )
         shutil.copy2(init / "ECM.topo", run_dir / "reference_ECM.topo")
     (run_dir / "config.json").write_text(json.dumps(cfg, indent=2, default=str))
     # the gel at the start: fiber rotation and movement are measured from it
@@ -610,8 +669,17 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
         if cfg["link_rules"] == "biology" and t1 >= cfg["t_link"] - 1e-9:
             survived = gv.read_links(links)
             written = gv.read_links(seg / "links.input")
-            new, lstats = linkers.update_links(topo, next_topo, ecm, survived, divisions, cfg, rng,
-                                               dt=t1 - t0, seed=not state.get("links_seeded"))
+            new, lstats = linkers.update_links(
+                topo,
+                next_topo,
+                ecm,
+                survived,
+                divisions,
+                cfg,
+                rng,
+                dt=t1 - t0,
+                seed=not state.get("links_seeded"),
+            )
             # faces deleted by neighbor swaps
             lstats["lost_in_engine"] = len(set(written) - set(survived))
             state["links_seeded"] = True
@@ -621,42 +689,92 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
             rests = gv.read_link_rests(links) if passive else None
             linkers.write_links(next_links, new, rests)
 
-        extra = dict(n_div=n_div, mean_P=float(Ps.mean()), median_P=float(np.median(Ps)),
-                     frac_stalled=float(np.mean(Ps >= cfg["P_h"])),
-                     mean_V=float(np.mean([c["V"] for c in cells.values()])),
-                     mean_V0=float(np.mean([c["V0"] for c in cells.values()])), **energies,
-                     **{f"links_{k}": v for k, v in lstats.items()})
+        extra = dict(
+            n_div=n_div,
+            mean_P=float(Ps.mean()),
+            median_P=float(np.median(Ps)),
+            frac_stalled=float(np.mean(Ps >= cfg["P_h"])),
+            mean_V=float(np.mean([c["V"] for c in cells.values()])),
+            mean_V0=float(np.mean([c["V0"] for c in cells.values()])),
+            **energies,
+            **{f"links_{k}": v for k, v in lstats.items()},
+        )
         # the engine's rest length at the end of the segment (it shrinks when cells pull)
         rest_now = link_rest_length(cfg, t1, end_of_segment=True)
         fr = gv.make_frame(t1, topo, ecm, links, cells, l0_fiber, rest_now, extra, ref_ecm=ref_ecm)
         frames.append(fr)
-        rows.append({k: fr[k] for k in ("t", "n_cells", "n_links", "n_div", "mean_V", "mean_V0",
-                                        "mean_P", "median_P", "frac_stalled",
-                                        "mean_abs_fiber_strain_near", "fiber_points_inside",
-                                        "radius", "surface_radius",
-                                        "order_near", "order_far", "rot_near", "rot_far",
-                                        "disp_near", "disp_far", "n_fibers_near")}
-                    | {k: energies.get(k) for k in ("E_link", "E_ecm_stretch", "E_total")}
-                    | {k: extra.get(k) for k in ("links_formed", "links_broken",
-                                                 "links_lost_in_engine",
-                                                 "links_released_at_division", "links_tethers",
-                                                 "links_linked_surface_fraction",
-                                                 "links_links_per_surface_cell")})
-        churn = (f"  +{lstats['formed']} -{lstats['broken']} linkers "
-                 f"(-{lstats['lost_in_engine']} on deleted faces), "
-                 f"{100 * lstats['linked_surface_fraction']:.0f}% of surface cells linked"
-                 if lstats else "")
-        log(f"t={t1:6.1f}  cells={fr['n_cells']:4d}  linkers={fr['n_links']:3d}  "
+        rows.append(
+            {
+                k: fr[k]
+                for k in (
+                    "t",
+                    "n_cells",
+                    "n_links",
+                    "n_div",
+                    "mean_V",
+                    "mean_V0",
+                    "mean_P",
+                    "median_P",
+                    "frac_stalled",
+                    "mean_abs_fiber_strain_near",
+                    "fiber_points_inside",
+                    "radius",
+                    "surface_radius",
+                    "order_near",
+                    "order_far",
+                    "rot_near",
+                    "rot_far",
+                    "disp_near",
+                    "disp_far",
+                    "n_fibers_near",
+                )
+            }
+            | {k: energies.get(k) for k in ("E_link", "E_ecm_stretch", "E_total")}
+            | {
+                k: extra.get(k)
+                for k in (
+                    "links_formed",
+                    "links_broken",
+                    "links_lost_in_engine",
+                    "links_released_at_division",
+                    "links_tethers",
+                    "links_linked_surface_fraction",
+                    "links_links_per_surface_cell",
+                )
+            }
+        )
+        churn = (
+            f"  +{lstats['formed']} -{lstats['broken']} linkers "
+            f"(-{lstats['lost_in_engine']} on deleted faces), "
+            f"{100 * lstats['linked_surface_fraction']:.0f}% of surface cells linked"
+            if lstats
+            else ""
+        )
+        log(
+            f"t={t1:6.1f}  cells={fr['n_cells']:4d}  linkers={fr['n_links']:3d}  "
             f"divisions={n_div}  "
             f"mean P={extra['mean_P']:.2f}  stalled={100 * extra['frac_stalled']:.0f}%  "
-            f"link energy={energies.get('E_link', 0):.1f}{churn}  ({time.time() - tic:.0f}s)")
+            f"link energy={energies.get('E_link', 0):.1f}{churn}  ({time.time() - tic:.0f}s)"
+        )
 
         # keep only the small files (unless keep_raw); the 3 MB ECM file only for the last two
         # segments
         if not cfg["keep_raw"]:
-            keep = {"conf", "cellParameters.input", "links.input", "run.log", "cellVolume.txt",
-                    "rng.output", "run_summary.txt", "reconnections.txt",
-                    topo.name, ecm.name, links.name, next_topo.name, "links_next.txt"}
+            keep = {
+                "conf",
+                "cellParameters.input",
+                "links.input",
+                "run.log",
+                "cellVolume.txt",
+                "rng.output",
+                "run_summary.txt",
+                "reconnections.txt",
+                topo.name,
+                ecm.name,
+                links.name,
+                next_topo.name,
+                "links_next.txt",
+            }
             cleanup(seg, keep)
             previous.append(seg)
             if len(previous) > 2:
@@ -665,10 +783,16 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
                     for f in old.glob("*.ECM.topo"):
                         f.unlink()
 
-        state = dict(t=t1, topo=str(next_topo), ecm=str(ecm), links=str(next_links), V0=V0,
-                     rng=str(seg / "rng.output") if runtime_options else None,
-                     python_rng=rng.bit_generator.state,
-                     links_seeded=state.get("links_seeded", False))
+        state = dict(
+            t=t1,
+            topo=str(next_topo),
+            ecm=str(ecm),
+            links=str(next_links),
+            V0=V0,
+            rng=str(seg / "rng.output") if runtime_options else None,
+            python_rng=rng.bit_generator.state,
+            links_seeded=state.get("links_seeded", False),
+        )
         saved = {**state, "V0": {str(k): v for k, v in V0.items()}}
         for key in ("topo", "ecm", "links", "rng"):
             if state[key] is not None:
@@ -688,17 +812,23 @@ def main(cfg, *, reset_python_rng=False, reset_engine_rng=False):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("--name")
     ap.add_argument("--engine")
     ap.add_argument("--init-dir")
-    ap.add_argument("--start-from",
-                    help="continue from another run's last state (its runs/<name> folder); "
-                         "use a new --name for the continued run")
-    ap.add_argument("--no-restore-links", action="store_true",
-                    help="do not pass linkers between runs (original behavior; use with "
-                         "--link-rules engine)")
+    ap.add_argument(
+        "--start-from",
+        help="continue from another run's last state (its runs/<name> folder); "
+        "use a new --name for the continued run",
+    )
+    ap.add_argument(
+        "--no-restore-links",
+        action="store_true",
+        help="do not pass linkers between runs (original behavior; use with "
+        "--link-rules engine)",
+    )
     ap.add_argument("--t-start", type=float)
     ap.add_argument("--t-link", type=float)
     ap.add_argument("--t-end", type=float)
@@ -707,51 +837,95 @@ if __name__ == "__main__":
     ap.add_argument("--doubling-time", type=float)
     ap.add_argument("--P-h", type=float, dest="P_h")
     ap.add_argument("--growth-law", choices=["pressure", "constant"])
-    ap.add_argument("--face-center-forces", choices=["legacy", "exact"],
-                    help="use the full face-center derivative (as in the Rust TVM)")
+    ap.add_argument(
+        "--face-center-forces",
+        choices=["legacy", "exact"],
+        help="use the full face-center derivative (as in the Rust TVM)",
+    )
     ap.add_argument("--seed", type=int)
-    ap.add_argument("--engine-seed", type=int,
-                    help="start a new mechanical noise stream with this seed")
-    ap.add_argument("--validate-topology", action=argparse.BooleanOptionalAction, default=None,
-                    help="validate the starting mesh and proposed neighbor swaps (default on)")
-    ap.add_argument("--link-rules", choices=["biology", "engine"],
-                    help="biology: toolbox/linkers.py rules (default); engine: original "
-                         "one-per-cell rule")
-    ap.add_argument("--contact", type=float, nargs=2, metavar=("K", "RANGE"),
-                    help="cell-fiber contact: stiffness per unit fiber length and range; "
-                         "0 0.2 = off")
-    ap.add_argument("--k-on", type=float,
-                    help="linker attachment rate per empty slot (per time unit)")
-    ap.add_argument("--link-node-capacity", type=int,
-                    help="linkers one ECM node may hold (default 1; mesh gel: 3)")
+    ap.add_argument(
+        "--engine-seed", type=int, help="start a new mechanical noise stream with this seed"
+    )
+    ap.add_argument(
+        "--validate-topology",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="validate the starting mesh and proposed neighbor swaps (default on)",
+    )
+    ap.add_argument(
+        "--link-rules",
+        choices=["biology", "engine"],
+        help="biology: toolbox/linkers.py rules (default); engine: original " "one-per-cell rule",
+    )
+    ap.add_argument(
+        "--contact",
+        type=float,
+        nargs=2,
+        metavar=("K", "RANGE"),
+        help="cell-fiber contact: stiffness per unit fiber length and range; " "0 0.2 = off",
+    )
+    ap.add_argument(
+        "--k-on", type=float, help="linker attachment rate per empty slot (per time unit)"
+    )
+    ap.add_argument(
+        "--link-node-capacity",
+        type=int,
+        help="linkers one ECM node may hold (default 1; mesh gel: 3)",
+    )
     ap.add_argument("--k-off", type=float, help="linker breaking rate (per time unit)")
     ap.add_argument("--link-area", type=float, help="contact area per linker")
-    ap.add_argument("--link-rest", choices=["fixed", "attach"],
-                    help="linker rest length: 'fixed' = the link line's l0 (1.5) for every "
-                         "linker (default); 'attach' = passive linkers, each with its own length "
-                         "when it attached (no built-in pull)")
-    ap.add_argument("--link-ks", type=float,
-                    help="linker spring stiffness (0 keeps the attachment bookkeeping and "
-                         "removes the spring forces)")
-    ap.add_argument("--shrink-start", type=float,
-                    help="time at which linkers start pulling (rest length shrinks)")
+    ap.add_argument(
+        "--link-rest",
+        choices=["fixed", "attach"],
+        help="linker rest length: 'fixed' = the link line's l0 (1.5) for every "
+        "linker (default); 'attach' = passive linkers, each with its own length "
+        "when it attached (no built-in pull)",
+    )
+    ap.add_argument(
+        "--link-ks",
+        type=float,
+        help="linker spring stiffness (0 keeps the attachment bookkeeping and "
+        "removes the spring forces)",
+    )
+    ap.add_argument(
+        "--shrink-start",
+        type=float,
+        help="time at which linkers start pulling (rest length shrinks)",
+    )
     ap.add_argument("--shrink-speed", type=float, help="rest-length decrease every 10 time units")
-    ap.add_argument("--fiber-ks", type=float,
-                    help="fiber stretch stiffness ks (default 10). The engine's time step is "
-                         "explicit: keep 8 * ks * dt below ~1, i.e. ks <= 25 at dt = 0.005")
-    ap.add_argument("--fiber-kb", type=float,
-                    help="fiber bending stiffness kb (default 0.001). With --fiber-bend wlc, "
-                         "kb / (ks l0^2) is the dimensionless bending rigidity of the fibers")
+    ap.add_argument(
+        "--fiber-ks",
+        type=float,
+        help="fiber stretch stiffness ks (default 10). The engine's time step is "
+        "explicit: keep 8 * ks * dt below ~1, i.e. ks <= 25 at dt = 0.005",
+    )
+    ap.add_argument(
+        "--fiber-kb",
+        type=float,
+        help="fiber bending stiffness kb (default 0.001). With --fiber-bend wlc, "
+        "kb / (ks l0^2) is the dimensionless bending rigidity of the fibers",
+    )
     ap.add_argument("--temperature", type=float, help="mechanical noise amplitude (default 1e-4)")
-    ap.add_argument("--ecm-snapshots", type=float, nargs="+", metavar="T",
-                    help="times whose 3 MB ECM file is kept (default 5 10 20 30 ... 80)")
-    ap.add_argument("--fiber-bend", choices=["original", "wlc"],
-                    help="bending energy: original 0.5 kb (1 + cos)^2 (no stiffness against "
-                         "small bends), or wlc = worm-like chain kb (1 + cos) ~ 0.5 kb "
-                         "(bend angle)^2")
-    ap.add_argument("--division", choices=["memory", "reload"],
-                    help="memory: divide in memory (default, fast); reload: original path that "
-                         "re-reads the tissue for every cut (same files)")
+    ap.add_argument(
+        "--ecm-snapshots",
+        type=float,
+        nargs="+",
+        metavar="T",
+        help="times whose 3 MB ECM file is kept (default 5 10 20 30 ... 80)",
+    )
+    ap.add_argument(
+        "--fiber-bend",
+        choices=["original", "wlc"],
+        help="bending energy: original 0.5 kb (1 + cos)^2 (no stiffness against "
+        "small bends), or wlc = worm-like chain kb (1 + cos) ~ 0.5 kb "
+        "(bend angle)^2",
+    )
+    ap.add_argument(
+        "--division",
+        choices=["memory", "reload"],
+        help="memory: divide in memory (default, fast); reload: original path that "
+        "re-reads the tissue for every cut (same files)",
+    )
     ap.add_argument("--keep-raw", action="store_true")
     ap.add_argument("--no-movie", action="store_true")
     ap.add_argument("--overwrite", action="store_true")
@@ -770,10 +944,32 @@ if __name__ == "__main__":
                     continue
                 as_tuple = isinstance(CONFIG.get(k), tuple) and isinstance(v, list)
                 cfg[k] = tuple(v) if as_tuple else v
-    for k in ("name", "engine", "init_dir", "t_start", "t_link", "t_end", "doubling_time", "P_h",
-              "growth_law", "seed", "face_center_forces", "dt", "dtr", "engine_seed",
-              "validate_topology", "link_rules", "k_on", "k_off", "link_area", "contact",
-              "temperature", "link_rest", "division", "link_node_capacity"):
+    for k in (
+        "name",
+        "engine",
+        "init_dir",
+        "t_start",
+        "t_link",
+        "t_end",
+        "doubling_time",
+        "P_h",
+        "growth_law",
+        "seed",
+        "face_center_forces",
+        "dt",
+        "dtr",
+        "engine_seed",
+        "validate_topology",
+        "link_rules",
+        "k_on",
+        "k_off",
+        "link_area",
+        "contact",
+        "temperature",
+        "link_rest",
+        "division",
+        "link_node_capacity",
+    ):
         if getattr(a, k) is not None:
             cfg[k] = getattr(a, k)
     link = list(cfg["link"])  # N, ks, l0, l1, shrink speed, shrink start
@@ -803,5 +999,8 @@ if __name__ == "__main__":
     cfg["keep_raw"] = a.keep_raw or cfg["keep_raw"]
     cfg["movie"] = cfg["movie"] and not a.no_movie
     cfg["overwrite"] = a.overwrite
-    main(cfg, reset_python_rng=a.seed is not None,
-         reset_engine_rng=a.engine_seed is not None or a.seed is not None)
+    main(
+        cfg,
+        reset_python_rng=a.seed is not None,
+        reset_engine_rng=a.engine_seed is not None or a.seed is not None,
+    )

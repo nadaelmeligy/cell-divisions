@@ -3,12 +3,12 @@
 Run by ctest in build/, or directly:
     python3 experiments/reference_checks/check_tao_port.py build/tvm build/tao_reference_check
 """
+
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
-
 
 FIXTURE = Path(__file__).parent / "fixtures" / "tao_periodic64"
 
@@ -22,8 +22,9 @@ def setup(root, name, start, end, *, dt=0.001, dump="topo", threshold=0.02):
     header, cells = cells_path.read_text().split("\ncells ")
     count, *rows = cells.splitlines()
     # Rust's periodic fixture stores only the face IDs. C++ also needs the real-cell type.
-    cells_path.write_text(header + "\ncells " + count + "\n" +
-                          "".join(f"{row} 1\n" for row in rows if row.strip()))
+    cells_path.write_text(
+        header + "\ncells " + count + "\n" + "".join(f"{row} 1\n" for row in rows if row.strip())
+    )
     (folder / "ECM.topo").write_text("nodes 0\nfibers 0\n")
     (folder / "conf").write_text(
         f"time {start:.17g} {end:.17g} {dt:.17g}\n"
@@ -37,16 +38,25 @@ def setup(root, name, start, end, *, dt=0.001, dump="topo", threshold=0.02):
 
 def run(binary, folder, *args, succeeds=True):
     """Run binary in folder and check its exit status."""
-    result = subprocess.run([str(binary), *map(str, args)], cwd=folder, text=True,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    result = subprocess.run(
+        [str(binary), *map(str, args)],
+        cwd=folder,
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=60,
+    )
     assert (result.returncode == 0) == succeeds, result.stdout
     return result.stdout
 
 
 def output_at(folder, suffix, time):
     """The one output file with this suffix written at this time."""
-    matches = [path for path in folder.glob(f"*{suffix}") if path.name != suffix[1:]
-               and float(path.name[:-len(suffix)]) == time]
+    matches = [
+        path
+        for path in folder.glob(f"*{suffix}")
+        if path.name != suffix[1:] and float(path.name[: -len(suffix)]) == time
+    ]
     assert len(matches) == 1, (folder, time, matches)
     return matches[0]
 
@@ -60,12 +70,12 @@ def main(tvm, reference):
     """Run all checks; an AssertionError means a failure."""
     with tempfile.TemporaryDirectory(prefix="tvm-tao-port-") as tmp:
         root = Path(tmp)
-        initial = setup(root, "reference", 0., 0.)
+        initial = setup(root, "reference", 0.0, 0.0)
         print(run(reference, initial, FIXTURE.resolve() / "reference.tsv").splitlines()[-1])
 
         end = 0.0065
-        continuous = setup(root, "continuous", 0., end)
-        first = setup(root, "first", 0., 0.003)
+        continuous = setup(root, "continuous", 0.0, end)
+        first = setup(root, "first", 0.0, 0.003)
         resumed = setup(root, "resumed", 0.003, end)
         run(tvm, continuous)
         run(tvm, first)
@@ -73,8 +83,10 @@ def main(tvm, reference):
         shutil.copyfile(first / "rng.output", resumed / "rng.input")
         run(tvm, resumed)
         for suffix in (".sample.topo", ".ECM.topo", ".linkInfo.txt"):
-            assert (output_at(continuous, suffix, end).read_bytes()
-                    == output_at(resumed, suffix, end).read_bytes())
+            assert (
+                output_at(continuous, suffix, end).read_bytes()
+                == output_at(resumed, suffix, end).read_bytes()
+            )
         assert (continuous / "rng.output").read_bytes() == (resumed / "rng.output").read_bytes()
         expected_sweeps = 3
         assert int(summary(continuous)["reconnection_sweeps"]) == expected_sweeps
@@ -83,16 +95,18 @@ def main(tvm, reference):
         assert sweeps == expected_sweeps
         assert float(summary(continuous)["final_time"]) == end
 
-        vtk = setup(root, "vtk", 0., end, dump="vtk")
+        vtk = setup(root, "vtk", 0.0, end, dump="vtk")
         run(tvm, vtk)
-        assert (output_at(vtk, ".sample.topo", end).read_bytes()
-                == output_at(continuous, ".sample.topo", end).read_bytes())
+        assert (
+            output_at(vtk, ".sample.topo", end).read_bytes()
+            == output_at(continuous, ".sample.topo", end).read_bytes()
+        )
         assert list(vtk.glob("*.vtk")) and not list(continuous.glob("*.vtk"))
-        fine = setup(root, "fine", 0., end, dt=0.0005)
+        fine = setup(root, "fine", 0.0, end, dt=0.0005)
         run(tvm, fine)
         assert int(summary(fine)["reconnection_sweeps"]) == expected_sweeps
 
-        malformed = setup(root, "malformed", 0., end)
+        malformed = setup(root, "malformed", 0.0, end)
         path = malformed / "sample.topo"
         lines = path.read_text().splitlines()
         first_face = next(j for j, line in enumerate(lines) if line.startswith("polygons ")) + 1
@@ -103,14 +117,16 @@ def main(tvm, reference):
 
         # Oversized new edges propose inverted local cells. The run should reject
         # those candidates, roll back the edits, and still save a valid final mesh.
-        aggressive = setup(root, "aggressive", 0., 0.002, threshold=0.8)
+        aggressive = setup(root, "aggressive", 0.0, 0.002, threshold=0.8)
         run(tvm, aggressive)
         assert int(summary(aggressive)["rejected_reconnection_proposals"]) > 0
         verified = setup(root, "verified", 0.002, 0.002)
         shutil.copyfile(output_at(aggressive, ".sample.topo", 0.002), verified / "sample.topo")
         run(tvm, verified)
-        print("Exact endpoint, fixed swap interval, stochastic restart, VTK parity and mesh "
-              "rollback passed.")
+        print(
+            "Exact endpoint, fixed swap interval, stochastic restart, VTK parity and mesh "
+            "rollback passed."
+        )
 
 
 if __name__ == "__main__":

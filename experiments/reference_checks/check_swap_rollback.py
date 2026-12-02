@@ -9,6 +9,7 @@ add up to the box volume 4^3 = 64 and none is negative (inside out). Control: th
 validate_topology off.
     python3 experiments/reference_checks/check_swap_rollback.py
 """
+
 import sys
 import tempfile
 from collections import Counter
@@ -75,8 +76,10 @@ def mesh_problems(topo):
         for loop in loops[cid].values():
             pts = np.array([U[q] for q in loop])
             c = pts.mean(axis=0)
-            v += sum(np.dot(c, np.cross(pts[k], pts[(k + 1) % len(pts)]))
-                     for k in range(len(pts))) / 6.0
+            v += (
+                sum(np.dot(c, np.cross(pts[k], pts[(k + 1) % len(pts)])) for k in range(len(pts)))
+                / 6.0
+            )
         vol[cid] = v
     nb = {}
     for f, o in owners.items():
@@ -85,7 +88,7 @@ def mesh_problems(topo):
         (a, _), (b, _) = o
         la, lb = loops[a][f], loops[b][f]
         i = lb.index(la[0])
-        same = lb[i:] + lb[:i] == la                 # walked the same way round in both cells
+        same = lb[i:] + lb[:i] == la  # walked the same way round in both cells
         nb.setdefault(a, []).append((b, same))
         nb.setdefault(b, []).append((a, same))
     first = min(vol)
@@ -93,7 +96,7 @@ def mesh_problems(topo):
     while todo:
         a = todo.pop()
         for b, same in nb.get(a, []):
-            want = -sign[a] if same else sign[a]        # a shared face must be walked oppositely
+            want = -sign[a] if same else sign[a]  # a shared face must be walked oppositely
             if b not in sign:
                 sign[b] = want
                 todo.append(b)
@@ -102,7 +105,7 @@ def mesh_problems(topo):
     signed = {c: sign.get(c, 1.0) * v for c, v in vol.items()}
     bad += [f"cell {c} is inside out (volume {v:.4f})" for c, v in signed.items() if v <= 0]
     total = sum(signed.values())
-    if abs(total - L ** 3) > 1e-6 * L ** 3:
+    if abs(total - L**3) > 1e-6 * L**3:
         bad.append(f"cell volumes add up to {total:.6f}, not {L ** 3:g}")
     return bad, len(C), total
 
@@ -114,13 +117,14 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name, validate in [("aggressive", True), ("control_no_validation", False)]:
-            folder = setup(root, name, 0., 0.002, threshold=0.8)
+            folder = setup(root, name, 0.0, 0.002, threshold=0.8)
             if not validate:
                 conf = folder / "conf"
                 text = conf.read_text().replace("validate_topology on", "validate_topology off")
                 conf.write_text(text)
-            res = subprocess.run([str(tvm)], cwd=folder, capture_output=True, text=True,
-                                 timeout=120)
+            res = subprocess.run(
+                [str(tvm)], cwd=folder, capture_output=True, text=True, timeout=120
+            )
             if res.returncode:
                 last = (res.stdout + res.stderr).strip().splitlines()[-1]
                 print(f"{name}: engine stopped with an error: {last}")
@@ -128,10 +132,12 @@ def main():
                 continue
             s = summary(folder)
             bad, n, total = mesh_problems(output_at(folder, ".sample.topo", 0.002))
-            print(f"{name}: {n} cells, total volume {total:.9f}, "
-                  f"swaps accepted {s['accepted_reconnection_proposals']}, rejected "
-                  f"{s['rejected_reconnection_proposals']}; independent mesh check: "
-                  + ("valid" if not bad else f"{len(bad)} problems, e.g. {bad[:3]}"))
+            print(
+                f"{name}: {n} cells, total volume {total:.9f}, "
+                f"swaps accepted {s['accepted_reconnection_proposals']}, rejected "
+                f"{s['rejected_reconnection_proposals']}; independent mesh check: "
+                + ("valid" if not bad else f"{len(bad)} problems, e.g. {bad[:3]}")
+            )
             if validate:
                 ok &= not bad and int(s["rejected_reconnection_proposals"]) > 0
     print("PASS" if ok else "FAIL")

@@ -21,7 +21,6 @@ from scipy.optimize import minimize
 
 from cavity_angle import INP, ce
 
-
 SUPPORT_COS = np.cos(np.deg2rad(45))
 TIP_COS = np.cos(np.deg2rad(15))
 AXES = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
@@ -96,8 +95,9 @@ def check_contact(gel):
     eps = 1e-5
     plus = gel.contact(gel.full(x + eps * direction))[0]
     minus = gel.contact(gel.full(x - eps * direction))[0]
-    np.testing.assert_allclose((plus - minus) / (2 * eps), g[gel.fidx].ravel() @ direction,
-                               rtol=1e-6)
+    np.testing.assert_allclose(
+        (plus - minus) / (2 * eps), g[gel.fidx].ravel() @ direction, rtol=1e-6
+    )
     gel.height = 0.0
     print("Contact checks passed: sphere limit and bud force gradient", flush=True)
 
@@ -106,7 +106,10 @@ def relax(gel, x, radius, height, iterations):
     gel.R, gel.height = radius, height
     gel.select_samples(gel.full(x), radius + height)
     return minimize(
-        gel.fun, x, jac=True, method="L-BFGS-B",
+        gel.fun,
+        x,
+        jac=True,
+        method="L-BFGS-B",
         options={"maxiter": iterations, "gtol": 1e-7, "ftol": 1e-15, "maxcor": 25},
     )
 
@@ -115,18 +118,31 @@ def measure(gel, x, shape, axis_name, checkpoint, grad_max):
     # Use all bonds for measurement, including any that moved into the contact shell.
     gel.set_samples(np.arange(len(gel.bonds)))
     _, _, mu, forces, pen = gel.contact(gel.full(x))
-    for region, lo, hi in (("tip", TIP_COS, 1), ("flanks", SUPPORT_COS, TIP_COS),
-                           ("body", -1, SUPPORT_COS)):
+    for region, lo, hi in (
+        ("tip", TIP_COS, 1),
+        ("flanks", SUPPORT_COS, TIP_COS),
+        ("body", -1, SUPPORT_COS),
+    ):
         samples = np.linspace(lo, hi, 257)
         rho, slope, _ = profile(samples, gel.R, gel.height)
         area_density = rho * np.sqrt(rho**2 + (1 - samples**2) * slope**2)
         area = 2 * np.pi * np.trapezoid(area_density, samples)
         in_region = (mu >= lo) & (mu < hi) if hi < 1 else mu >= lo
         load = forces[in_region].sum()
-        yield dict(shape=shape, axis=axis_name, checkpoint=checkpoint, radius=gel.R,
-                   height=gel.height, region=region, area=area, force=load,
-                   pressure=load / area, samples=int(in_region.sum()),
-                   max_penetration=float(pen.max(initial=0)), grad_max=grad_max)
+        yield dict(
+            shape=shape,
+            axis=axis_name,
+            checkpoint=checkpoint,
+            radius=gel.R,
+            height=gel.height,
+            region=region,
+            area=area,
+            force=load,
+            pressure=load / area,
+            samples=int(in_region.sum()),
+            max_penetration=float(pen.max(initial=0)),
+            grad_max=grad_max,
+        )
 
 
 def main():
@@ -143,8 +159,10 @@ def main():
         fit = relax(gel, x, 4.8, 0, 1000)
         x = fit.x
         round_states.append((x, float(np.max(np.abs(fit.jac)))))
-        print(f"Round control checkpoint {checkpoint}: max force {round_states[-1][1]:.4g}",
-              flush=True)
+        print(
+            f"Round control checkpoint {checkpoint}: max force {round_states[-1][1]:.4g}",
+            flush=True,
+        )
 
     rows = []
     for name, axis in AXES.items():
@@ -157,12 +175,18 @@ def main():
             fit = relax(gel, x, 4.8, 0.6, 1000)
             x = fit.x
             rows.extend(measure(gel, x, "bud", name, checkpoint, float(np.max(np.abs(fit.jac)))))
-        control = {row["region"]: row["pressure"] for row in rows
-                   if row["axis"] == name and row["shape"] == "round" and row["checkpoint"] == 2}
+        control = {
+            row["region"]: row["pressure"]
+            for row in rows
+            if row["axis"] == name and row["shape"] == "round" and row["checkpoint"] == 2
+        }
         load = {row["region"]: row["pressure"] for row in rows[-3:]}
         delta_tip, delta_flank = (load[key] - control[key] for key in ("tip", "flanks"))
-        print(f"{name}: change tip={delta_tip:+.4f}, change flanks={delta_flank:+.4f}, "
-              f"difference={delta_tip - delta_flank:+.4f}", flush=True)
+        print(
+            f"{name}: change tip={delta_tip:+.4f}, change flanks={delta_flank:+.4f}, "
+            f"difference={delta_tip - delta_flank:+.4f}",
+            flush=True,
+        )
         with OUTPUT.open("w", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=rows[0])
             writer.writeheader()

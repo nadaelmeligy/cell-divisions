@@ -7,6 +7,7 @@ the split), C must end byte-identical to A. Control: D continues B with a new en
 differ, which shows the comparison can fail.
     python3 experiments/reference_checks/check_driver_restart.py
 """
+
 import json
 import subprocess
 import sys
@@ -53,13 +54,18 @@ def main():
     D = grow("restart_check_D", "--start-from", str(B), "--t-end", "6", "--engine-seed", "12")
     sa, sc, sd = final_state(A), final_state(C), final_state(D)
     n_cells = [len(s[0]["V0"]) for s in (final_state(B), sa)]
-    print(f"cells at t = 3: {n_cells[0]}, at t = 6: {n_cells[1]} "
-          f"(divisions after the split: {n_cells[1] - n_cells[0]})")
+    print(
+        f"cells at t = 3: {n_cells[0]}, at t = 6: {n_cells[1]} "
+        f"(divisions after the split: {n_cells[1] - n_cells[0]})"
+    )
     d_ac, d_ad = same(sa, sc), same(sa, sd)
-    print("A vs C (straight vs stop-and-continue):",
-          "identical" if not d_ac else f"DIFFER in {d_ac}")
-    print("A vs D (control, new engine seed):    ",
-          "identical (BAD: test cannot fail)" if not d_ad else f"differ in {d_ad}")
+    print(
+        "A vs C (straight vs stop-and-continue):", "identical" if not d_ac else f"DIFFER in {d_ac}"
+    )
+    print(
+        "A vs D (control, new engine seed):    ",
+        "identical (BAD: test cannot fail)" if not d_ad else f"differ in {d_ad}",
+    )
     ok = not d_ac and d_ad and n_cells[1] > n_cells[0]
     print("PASS" if ok else "FAIL")
     sys.exit(0 if ok else 1)

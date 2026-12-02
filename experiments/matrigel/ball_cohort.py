@@ -25,6 +25,7 @@ beyond R_far = 20, contact k = 50, delta = 0.2. Measured at each R:
   P_total  the gel's push-back on the ball: total contact force / ball area
 Writes results/ball_cohort.csv.   Usage: python3 experiments/matrigel/ball_cohort.py
 """
+
 import csv
 import os
 import sys
@@ -38,7 +39,7 @@ ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "ecm_connectivity"))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_angle"))
 import cavity_expansion as ce  # noqa: E402
-import cavity_angle as ca      # noqa: E402
+import cavity_angle as ca  # noqa: E402
 
 ce.RANGE = 0.2
 ce.BEND = "original"
@@ -51,6 +52,7 @@ class MeshGel(ce.Gel):
 
     ce.Gel's constructor cannot index an empty bend array. Energies, contact and clamping are
     ce.Gel's."""
+
     def __init__(self, path, R_far, clamp_width, kw, h):
         nodes, _, fibers = ce.gv.read_ecm(path)
         ids = sorted(nodes)
@@ -92,24 +94,41 @@ for name, ks in (("collagen", 10.0), ("mesh10", 10.0), ("mesh4.5", 4.5), ("mesh2
     _, _, rm0 = S_of(gel, gel.full(x), R=3.0)
     cohort = (rm0 >= 3.15) & (rm0 < 5.15)
     R_prev, tic = None, time.time()
-    for R in np.round(np.arange(3.0, 6.6 + 1e-9, 0.6), 4):   # same schedule as sweep.py
+    for R in np.round(np.arange(3.0, 6.6 + 1e-9, 0.6), 4):  # same schedule as sweep.py
         steps = [R] if R_prev is None else list(np.linspace(R_prev, R, 3)[1:])
         for s_i, Rs in enumerate(steps):
             mi = 3000 if s_i == len(steps) - 1 else 600
             gel.R = Rs
             gel.select_samples(gel.full(x), Rs)
-            x = minimize(gel.fun, x, jac=True, method="L-BFGS-B",
-                         options=dict(maxiter=mi, maxfun=2 * mi, gtol=1e-9, ftol=1e-16,
-                                      maxcor=30, maxls=50)).x
+            x = minimize(
+                gel.fun,
+                x,
+                jac=True,
+                method="L-BFGS-B",
+                options=dict(maxiter=mi, maxfun=2 * mi, gtol=1e-9, ftol=1e-16, maxcor=30, maxls=50),
+            ).x
         R_prev = R
         Y = gel.full(x)
         S_same, n_same, _ = S_of(gel, Y, sel=cohort)
         S_shell, n_shell, _ = S_of(gel, Y, R=R)
         P = ca.split(gel, Y, R, name)[0]["P_total"]
-        rows.append(dict(gel=name, ks=ks, R=R, S_same=S_same, n_same=n_same, S_shell=S_shell,
-                         n_shell=n_shell, P_total=P))
-        print(f"[{name}] R={R:.1f} S_same={S_same:+.3f} (n={n_same}) S_shell={S_shell:+.3f} "
-              f"P={P:.3f} {time.time() - tic:.0f}s", flush=True)
+        rows.append(
+            dict(
+                gel=name,
+                ks=ks,
+                R=R,
+                S_same=S_same,
+                n_same=n_same,
+                S_shell=S_shell,
+                n_shell=n_shell,
+                P_total=P,
+            )
+        )
+        print(
+            f"[{name}] R={R:.1f} S_same={S_same:+.3f} (n={n_same}) S_shell={S_shell:+.3f} "
+            f"P={P:.3f} {time.time() - tic:.0f}s",
+            flush=True,
+        )
     with open(os.path.join(HERE, "results", "ball_cohort.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()

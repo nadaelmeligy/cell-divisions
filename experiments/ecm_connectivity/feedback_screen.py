@@ -23,6 +23,7 @@ blue vs p = 0.7 red) and feedback_screen.csv (all times, all runs).
 
     python3 experiments/ecm_connectivity/feedback_screen.py
 """
+
 import csv
 import json
 import os
@@ -36,21 +37,24 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "experiments/ecm_connectivity/results"
 os.environ.setdefault("MPLBACKEND", "Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+
 sys.path.insert(0, str(ROOT))
 import run_growth as rg  # noqa: E402
 
-try:                                   # scipy >= 1.15
+try:  # scipy >= 1.15
     from scipy.special import sph_harm_y
 
-    def _Y(l, m, theta, phi):          # theta = polar angle, phi = azimuth
+    def _Y(l, m, theta, phi):  # theta = polar angle, phi = azimuth
         return sph_harm_y(l, m, theta, phi)
-except ImportError:                    # older scipy
+
+except ImportError:  # older scipy
     from scipy.special import sph_harm
 
     def _Y(l, m, theta, phi):
         return sph_harm(m, l, phi, theta)
 
-RULES = {   # column title: run name pattern ({p} = 1.0 or 0.7)
+
+RULES = {  # column title: run name pattern ({p} = 1.0 or 0.7)
     "baseline (P_h = 6)": "long_ecm_p{p}_s7",
     "pressure-sensitive (P_h = 3)": "fb_ph3_p{p}_s7",
     "cells pull (linkers shrink)": "fb_pull_p{p}_s7",
@@ -132,7 +136,7 @@ def metrics(run):
     try:
         with open(d / "frames.pkl", "rb") as f:
             frames = pickle.load(f)
-    except (EOFError, pickle.UnpicklingError):   # a running run is rewriting it: skip this time
+    except (EOFError, pickle.UnpicklingError):  # a running run is rewriting it: skip this time
         return None
     rows = []
     for fr in frames:
@@ -144,19 +148,34 @@ def metrics(run):
         P_h = P_h_of(fr["t"])
         g = lambda P: float(np.mean(np.clip(1 - P / P_h, 0, None))) if len(P) else np.nan
         L = np.asarray(fr["links"])
-        rest = fr.get("link_rest", rg.link_rest_length(parent_cfg_at(d, cfg, fr["t"]), fr["t"],
-                                                       end_of_segment=True))
+        rest = fr.get(
+            "link_rest",
+            rg.link_rest_length(parent_cfg_at(d, cfg, fr["t"]), fr["t"], end_of_segment=True),
+        )
         if len(L):
             tension = 10.0 * (np.linalg.norm(L[:, 1] - L[:, 0], axis=1) - rest)
         else:
             tension = np.array([])
         rough, amp = shape(fr)
-        rows.append(dict(run=run, t=fr["t"], n_cells=fr["n_cells"], P_h=P_h,
-                         P_surf=float(Ps.mean()), P_in=float(Pi.mean()) if len(Pi) else np.nan,
-                         grow_surf=g(Ps), grow_in=g(Pi), rough=rough, sh2=amp[2], sh3=amp[3],
-                         sh4_8=float(np.sqrt(sum(amp[l] ** 2 for l in range(4, LMAX + 1)))),
-                         link_tension=float(tension.mean()) if len(tension) else np.nan,
-                         fiber_stretch=fr["mean_abs_fiber_strain_near"], n_links=fr["n_links"]))
+        rows.append(
+            dict(
+                run=run,
+                t=fr["t"],
+                n_cells=fr["n_cells"],
+                P_h=P_h,
+                P_surf=float(Ps.mean()),
+                P_in=float(Pi.mean()) if len(Pi) else np.nan,
+                grow_surf=g(Ps),
+                grow_in=g(Pi),
+                rough=rough,
+                sh2=amp[2],
+                sh3=amp[3],
+                sh4_8=float(np.sqrt(sum(amp[l] ** 2 for l in range(4, LMAX + 1)))),
+                link_tension=float(tension.mean()) if len(tension) else np.nan,
+                fiber_stretch=fr["mean_abs_fiber_strain_near"],
+                n_links=fr["n_links"],
+            )
+        )
     return rows
 
 
@@ -170,17 +189,27 @@ def main():
                 data[(title, p)] = rows
     if not data:
         sys.exit("no runs found")
-    keys = [("n_cells", "number of cells"), ("P_surf", "surface-cell pressure"),
-            ("P_in", "inner-cell pressure"),
-            ("grow_surf", "surface growth factor 1 - P/P_h"),
-            ("grow_in", "inner growth factor 1 - P/P_h"),
-            ("rough", "surface roughness (rms of r/R - 1)"), ("sh2", "shape: elongation (l = 2)"),
-            ("sh4_8", "shape: bumps (l = 4-8)"), ("link_tension", "mean linker tension"),
-            ("fiber_stretch", "fiber stretch near the organoid")]
+    keys = [
+        ("n_cells", "number of cells"),
+        ("P_surf", "surface-cell pressure"),
+        ("P_in", "inner-cell pressure"),
+        ("grow_surf", "surface growth factor 1 - P/P_h"),
+        ("grow_in", "inner growth factor 1 - P/P_h"),
+        ("rough", "surface roughness (rms of r/R - 1)"),
+        ("sh2", "shape: elongation (l = 2)"),
+        ("sh4_8", "shape: bumps (l = 4-8)"),
+        ("link_tension", "mean linker tension"),
+        ("fiber_stretch", "fiber stretch near the organoid"),
+    ]
     titles = [t for t in RULES if any((t, p) in data for p in ("1.0", "0.7"))]
-    fig, axes = plt.subplots(len(keys), len(titles),
-                             figsize=(4.2 * len(titles), 2.1 * len(keys)), dpi=110,
-                             squeeze=False, sharex=True)
+    fig, axes = plt.subplots(
+        len(keys),
+        len(titles),
+        figsize=(4.2 * len(titles), 2.1 * len(keys)),
+        dpi=110,
+        squeeze=False,
+        sharex=True,
+    )
     for j, title in enumerate(titles):
         axes[0, j].set_title(title, fontsize=10)
         for i, (key, lab) in enumerate(keys):
@@ -188,16 +217,23 @@ def main():
             for p in ("1.0", "0.7"):
                 rows = data.get((title, p))
                 if rows:
-                    ax.plot([r["t"] for r in rows], [r[key] for r in rows], color=COLORS[p], lw=1.5,
-                            label=f"p = {p}")
+                    ax.plot(
+                        [r["t"] for r in rows],
+                        [r[key] for r in rows],
+                        color=COLORS[p],
+                        lw=1.5,
+                        label=f"p = {p}",
+                    )
             ax.grid(alpha=0.3)
             ax.tick_params(labelsize=7)
             if j == 0:
                 ax.set_ylabel(lab, fontsize=7)
         axes[-1, j].set_xlabel("time")
     axes[0, 0].legend(fontsize=7)
-    fig.suptitle("Gel 7: p = 1.0 (blue) vs p = 0.7 (red), from t = 80 the cell rule of each column",
-                 fontsize=11)
+    fig.suptitle(
+        "Gel 7: p = 1.0 (blue) vs p = 0.7 (red), from t = 80 the cell rule of each column",
+        fontsize=11,
+    )
     fig.tight_layout()
     fig.savefig(OUT / "feedback_screen.png")
     plt.close(fig)
@@ -206,14 +242,18 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(allrows[0].keys()))
         w.writeheader()
         w.writerows(allrows)
-    print("rule | p | t | cells | P_surf | P_in | grow_surf | grow_in | rough | sh2 | sh4-8 | "
-          "link tension")
+    print(
+        "rule | p | t | cells | P_surf | P_in | grow_surf | grow_in | rough | sh2 | sh4-8 | "
+        "link tension"
+    )
     for (title, p), rows in data.items():
         r = rows[-1]
-        print(f"{title[:28]:28s} | {p} | {r['t']:.0f} | {r['n_cells']} | {r['P_surf']:.2f} | "
-              f"{r['P_in']:.2f} | {r['grow_surf']:.2f} | {r['grow_in']:.2f} | {r['rough']:.3f} | "
-              f"{r['sh2']:.3f} | {r['sh4_8']:.3f} | "
-              f"{r['link_tension']:.3f}")
+        print(
+            f"{title[:28]:28s} | {p} | {r['t']:.0f} | {r['n_cells']} | {r['P_surf']:.2f} | "
+            f"{r['P_in']:.2f} | {r['grow_surf']:.2f} | {r['grow_in']:.2f} | {r['rough']:.3f} | "
+            f"{r['sh2']:.3f} | {r['sh4_8']:.3f} | "
+            f"{r['link_tension']:.3f}"
+        )
 
 
 if __name__ == "__main__":

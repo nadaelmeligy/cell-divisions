@@ -12,9 +12,19 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 
-from bud_cavity import (AXES, INP, OUTPUT, SUPPORT_COS, TIP_COS, BudGel, ce, distance, measure,
-                        profile, relax)
-
+from bud_cavity import (
+    AXES,
+    INP,
+    OUTPUT,
+    SUPPORT_COS,
+    TIP_COS,
+    BudGel,
+    ce,
+    distance,
+    measure,
+    profile,
+    relax,
+)
 
 TIP = "#af411f"
 FLANKS = "#166b83"
@@ -37,8 +47,9 @@ def fiber_slice(gel, coords, half_width=1.0):
 
 def draw_slice(ax, gel, x, height, heading):
     coords = gel.full(x)
-    ax.add_collection(LineCollection(fiber_slice(gel, coords), colors=FLAT, linewidths=0.8,
-                                     alpha=0.65))
+    ax.add_collection(
+        LineCollection(fiber_slice(gel, coords), colors=FLAT, linewidths=0.8, alpha=0.65)
+    )
     theta = np.linspace(-np.pi, np.pi, 721)
     mu = np.cos(theta)
     radius, _, _ = profile(mu, gel.R, height)
@@ -55,8 +66,14 @@ def draw_slice(ax, gel, x, height, heading):
     d, grad, _ = distance(points, gel.axis, gel.R, height)
     touching = (d < ce.RANGE) & (np.abs(points[:, 2]) <= 1.0)
     force = gel.kw * gel.s_ds * (ce.RANGE - d[touching]) * np.linalg.norm(grad[touching], axis=1)
-    ax.scatter(*points[touching, :2].T, s=8 + 15 * force, color="#603d2f", edgecolors="white",
-               linewidths=0.5, zorder=5)
+    ax.scatter(
+        *points[touching, :2].T,
+        s=8 + 15 * force,
+        color="#603d2f",
+        edgecolors="white",
+        linewidths=0.5,
+        zorder=5,
+    )
     ax.set(xlim=(-7.7, 7.7), ylim=(-6.5, 6.5), aspect="equal")
     ax.set_title(heading, loc="left", color=INK, fontsize=18, fontweight="bold", pad=9)
     ax.set_axis_off()
@@ -67,8 +84,15 @@ def draw_load(ax, pressures, max_pressure):
         p = pressures[region]
         ax.barh(y, max_pressure, height=0.40, color="#e4e9ec")
         ax.barh(y, p, height=0.40, color=color)
-        ax.text(-0.026 * max_pressure, y, region.capitalize(), ha="right", va="center", color=INK,
-                fontsize=12)
+        ax.text(
+            -0.026 * max_pressure,
+            y,
+            region.capitalize(),
+            ha="right",
+            va="center",
+            color=INK,
+            fontsize=12,
+        )
         ax.text(p + 0.025 * max_pressure, y, f"{p:.2f}", va="center", color=INK, fontsize=12)
     ax.set(xlim=(-0.19 * max_pressure, 1.13 * max_pressure), ylim=(-0.5, 1.5))
     ax.set_axis_off()
@@ -77,18 +101,31 @@ def draw_load(ax, pressures, max_pressure):
 def render(path, gel, control, bud, max_pressure):
     height, x, load = bud
     fig = plt.figure(figsize=(12.8, 7.2), dpi=100, facecolor=PAPER)
-    fig.text(0.065, 0.942, "How the gel loads a small bud", color=INK, fontsize=26,
-             fontweight="bold")
-    fig.text(0.065, 0.900, "Same fiber network, with its outer nodes held fixed", color="#4a626d",
-             fontsize=13)
+    fig.text(
+        0.065, 0.942, "How the gel loads a small bud", color=INK, fontsize=26, fontweight="bold"
+    )
+    fig.text(
+        0.065,
+        0.900,
+        "Same fiber network, with its outer nodes held fixed",
+        color="#4a626d",
+        fontsize=13,
+    )
     draw_slice(fig.add_axes([0.065, 0.255, 0.415, 0.575]), gel, control[0], 0, "Round control")
-    draw_slice(fig.add_axes([0.53, 0.255, 0.415, 0.575]), gel, x, height,
-               f"Bud height {height:.1f}")
+    draw_slice(
+        fig.add_axes([0.53, 0.255, 0.415, 0.575]), gel, x, height, f"Bud height {height:.1f}"
+    )
     fig.text(0.065, 0.225, "Contact force per unit area", color=INK, fontsize=13, fontweight="bold")
     draw_load(fig.add_axes([0.065, 0.104, 0.415, 0.103]), control[1], max_pressure)
     draw_load(fig.add_axes([0.53, 0.104, 0.415, 0.103]), load, max_pressure)
-    fig.text(0.065, 0.052, "Cross-section through the bud axis. Dots mark fiber contact in the "
-             "slice. Bars measure the full 3D surface.", color="#4a626d", fontsize=11)
+    fig.text(
+        0.065,
+        0.052,
+        "Cross-section through the bud axis. Dots mark fiber contact in the "
+        "slice. Bars measure the full 3D surface.",
+        color="#4a626d",
+        fontsize=11,
+    )
     fig.savefig(path, dpi=100, facecolor=PAPER)
     plt.close(fig)
 
@@ -128,10 +165,33 @@ def main():
         manifest.append(f"file {name}")
         (frames / "frames.txt").write_text("\n".join(manifest) + "\n")
         movie = OUTPUT.with_name("bud_cavity.mp4").resolve()
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", "frames.txt",
-                        "-t", "10", "-vf", "fps=24", "-c:v", "libx264", "-crf", "18",
-                        "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(movie)],
-                       cwd=frames, check=True)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-f",
+                "concat",
+                "-i",
+                "frames.txt",
+                "-t",
+                "10",
+                "-vf",
+                "fps=24",
+                "-c:v",
+                "libx264",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(movie),
+            ],
+            cwd=frames,
+            check=True,
+        )
     print(f"Wrote {movie}", flush=True)
 
 

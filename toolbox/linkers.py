@@ -23,6 +23,7 @@ A linker is a (face id, ECM node id) pair, exactly the format of the engine's li
 The engine runs with "linkrules python": it starts each segment from these linkers and removes
 one only when a neighbor swap deletes its face (run_growth.py counts these as lost_in_engine).
 """
+
 import math
 from collections import defaultdict, Counter
 
@@ -47,8 +48,9 @@ def face_center_area(p, V, E, P):
     """Center (as the engine's) and area (fan of triangles from the center) of face p."""
     c = gv.polygon_center(P[p], E, V)
     pts = np.array([V[v] for v in gv.polygon_loop(P[p], E)])
-    area = 0.5 * sum(np.linalg.norm(np.cross(pts[i] - c, pts[(i + 1) % len(pts)] - c))
-                     for i in range(len(pts)))
+    area = 0.5 * sum(
+        np.linalg.norm(np.cross(pts[i] - c, pts[(i + 1) % len(pts)] - c)) for i in range(len(pts))
+    )
     return c, area
 
 
@@ -79,8 +81,9 @@ def write_links(path, links, rests=None):
     linker that keeps its face and node keeps its rest length (3rd column); a new or moved one
     gets none, so the engine sets it to its length when it loads it (it attaches then)."""
     with open(path, "w") as f:
-        f.write(f"{'PolygonID':<12}{'NodeID':<12}"
-                + (" RestLength" if rests is not None else "") + "\n")
+        f.write(
+            f"{'PolygonID':<12}{'NodeID':<12}" + (" RestLength" if rests is not None else "") + "\n"
+        )
         for p, n in links:
             r = rests.get((p, n)) if rests is not None else None
             f.write(f"{p:<12}{n:<12}" + (f" {r!r}" if r is not None else "") + "\n")
@@ -123,13 +126,16 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
     used_faces = {p for p, _ in kept}
     for m, ls in by_mother.items():
         a, b = divisions[m]
-        p, n = ls[rng.integers(len(ls))]          # the basal tether
+        p, n = ls[rng.integers(len(ls))]  # the basal tether
         stats["released_at_division"] += len(ls) - 1
         if not (p in owner and owner[p] in (a, b)):
             # its face was cut: hand the same ECM node to the nearest free daughter face
             # that can hold a linker (not one of the thin slivers the cut leaves behind)
-            cands = [q for q in owner if owner[q] in (a, b) and q not in used_faces
-                     and face_ok(q, V, E, P, *geom[q])]
+            cands = [
+                q
+                for q in owner
+                if owner[q] in (a, b) and q not in used_faces and face_ok(q, V, E, P, *geom[q])
+            ]
             if not cands:
                 stats["released_at_division"] += 1
                 continue
@@ -160,16 +166,19 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
 
     # ---- rule 1: capacity from contact area -------------------------------------
     area = {c: sum(geom[p][1] for p in fs) for c, fs in faces_of.items()}
-    cap = {c: min(cfg["link_max_per_cell"], max(1, int(round(A / cfg["link_area"])))) for c, A in area.items()}
+    cap = {
+        c: min(cfg["link_max_per_cell"], max(1, int(round(A / cfg["link_area"]))))
+        for c, A in area.items()
+    }
     per_cell = defaultdict(list)
     for l in links:
         per_cell[owner[l[0]]].append(l)
     links = []
     for c, ls in per_cell.items():
         rng.shuffle(ls)
-        links += ls[:cap.get(c, 0)]
+        links += ls[: cap.get(c, 0)]
         stats["broken"] += max(0, len(ls) - cap.get(c, 0))
-        per_cell[c] = ls[:cap.get(c, 0)]
+        per_cell[c] = ls[: cap.get(c, 0)]
 
     # ---- rule 3b: formation -----------------------------------------------------
     used_faces = {p for p, _ in links}
@@ -183,8 +192,9 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
         for _ in range(cap[c] - len(per_cell[c])):
             if rng.random() >= p_on:
                 continue
-            faces = [q for q in faces_of[c]
-                     if q not in used_faces and face_ok(q, V, E, P, *geom[q])]
+            faces = [
+                q for q in faces_of[c] if q not in used_faces and face_ok(q, V, E, P, *geom[q])
+            ]
             rng.shuffle(faces)
             for q in faces:
                 fc = geom[q][0]
@@ -192,9 +202,14 @@ def update_links(old_topo, new_topo, ecm_path, links, divisions, cfg, rng, dt, s
                 out /= np.linalg.norm(out)
                 near = tree.query_ball_point(fc, cfg["capture"])
                 near.sort(key=lambda i: np.linalg.norm(tree.data[i] - fc))
-                best = next((int(ids[i]) for i in near
-                             if used_nodes[int(ids[i])] < m_node
-                             and np.dot(tree.data[i] - fc, out) > 0), None)
+                best = next(
+                    (
+                        int(ids[i])
+                        for i in near
+                        if used_nodes[int(ids[i])] < m_node and np.dot(tree.data[i] - fc, out) > 0
+                    ),
+                    None,
+                )
                 if best is not None:
                     links.append((q, best))
                     per_cell[c].append((q, best))

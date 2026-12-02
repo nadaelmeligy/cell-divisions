@@ -63,6 +63,7 @@ check:
 Rows are appended to the csv (a case run again replaces its old rows); the png is redrawn from the
 csv.
 """
+
 import argparse
 import csv
 import os
@@ -78,20 +79,67 @@ sys.path.insert(0, ROOT)
 from toolbox import growthViz as gv  # noqa: E402
 
 KS, L0, BOX = 10.0, 2.8284271247461903, 64.0
-RANGE = 0.2            # contact range, as Energy/CellFiberContact.cpp
+RANGE = 0.2  # contact range, as Energy/CellFiberContact.cpp
 # --bend wlc: kb (1 + cos theta), the engine's "fiber ks l0 kb 1" (worm-like chain)
 BEND = "original"
-R_HOLE = 3.3           # nearest gel node at the start: zero cavity strain
+R_HOLE = 3.3  # nearest gel node at the start: zero cavity strain
 CSV = os.path.join(HERE, "results", "cavity_expansion.csv")
 PNG = os.path.join(HERE, "results", "cavity_expansion.png")
-FIELDS = ["case", "p", "seed", "kb", "boundary", "R_far", "kw", "R", "strain", "P_force", "P_half",
-          "P_work", "P_force_trap", "E_total", "E_stretch", "E_bend", "E_contact", "n_touch",
-          "stretch_mean_near", "stretch_max_near", "n_near", "pen_max", "grad_max", "grad_norm",
-          "n_patch", "frac_loaded", "patch_max_over_mean", "top10_share",
-          "n_iter", "n_free", "status", "wall_s"]
+FIELDS = [
+    "case",
+    "p",
+    "seed",
+    "kb",
+    "boundary",
+    "R_far",
+    "kw",
+    "R",
+    "strain",
+    "P_force",
+    "P_half",
+    "P_work",
+    "P_force_trap",
+    "E_total",
+    "E_stretch",
+    "E_bend",
+    "E_contact",
+    "n_touch",
+    "stretch_mean_near",
+    "stretch_max_near",
+    "n_near",
+    "pen_max",
+    "grad_max",
+    "grad_norm",
+    "n_patch",
+    "frac_loaded",
+    "patch_max_over_mean",
+    "top10_share",
+    "n_iter",
+    "n_free",
+    "status",
+    "wall_s",
+]
 CSV_DYN = os.path.join(HERE, "results", "cavity_expansion_dynamic.csv")
-FIELDS_DYN = ["case", "p", "seed", "kb", "v", "t", "R", "strain", "P_force", "E_stretch", "E_bend",
-              "E_contact", "n_touch", "pen_max", "speed_mean", "speed_max", "n_moving", "wall_s"]
+FIELDS_DYN = [
+    "case",
+    "p",
+    "seed",
+    "kb",
+    "v",
+    "t",
+    "R",
+    "strain",
+    "P_force",
+    "E_stretch",
+    "E_bend",
+    "E_contact",
+    "n_touch",
+    "pen_max",
+    "speed_mean",
+    "speed_max",
+    "n_moving",
+    "wall_s",
+]
 
 
 def scatter(idx, vec, n):
@@ -109,16 +157,18 @@ class Gel:
         idx = {i: k for k, i in enumerate(ids)}
         X = np.array([nodes[i] for i in ids])
         bonds = np.array([(idx[a], idx[b]) for f in fibers for a, b in zip(f[:-1], f[1:])])
-        bends = np.array([(idx[a], idx[b], idx[c]) for f in fibers
-                          for a, b, c in zip(f[:-2], f[1:-1], f[2:])])
+        bends = np.array(
+            [(idx[a], idx[b], idx[c]) for f in fibers for a, b, c in zip(f[:-2], f[1:-1], f[2:])]
+        )
         if periodic:
             free = np.ones(len(X), bool)
         else:
             free = np.linalg.norm(X, axis=1) < R_far - clamp_width
         keep_b = free[bonds].any(axis=1)
         keep_t = free[bends].any(axis=1)
-        used = np.unique(np.concatenate([bonds[keep_b].ravel(), bends[keep_t].ravel(),
-                                         np.flatnonzero(free)]))
+        used = np.unique(
+            np.concatenate([bonds[keep_b].ravel(), bends[keep_t].ravel(), np.flatnonzero(free)])
+        )
         loc = -np.ones(len(X), int)
         loc[used] = np.arange(len(used))
         self.X0 = X[used].copy()
@@ -162,7 +212,7 @@ class Gel:
     def parts(self, Y, R, terms="sbc"):
         """Return (E_stretch, E_bend, E_contact, gradient n x 3, contact info); terms picks
         which of stretch (s), bend (b), contact (c) go into the gradient (all by default)."""
-        gi, gv_ = [], []                      # gradient pieces: node indices, n x 3 values
+        gi, gv_ = [], []  # gradient pieces: node indices, n x 3 values
         i, j = self.bonds[:, 0], self.bonds[:, 1]
         d = self.wrap(Y[j] - Y[i])
         l = np.sqrt(np.einsum("ij,ij->i", d, d))
@@ -179,10 +229,10 @@ class Gel:
             lu2, lv2 = np.einsum("ij,ij->i", u, u), np.einsum("ij,ij->i", v, v)
             luv = np.sqrt(lu2 * lv2)
             cos = np.einsum("ij,ij->i", u, v) / luv
-            if BEND == "wlc":    # E = kb (1 + cos), dE/dcos = kb
+            if BEND == "wlc":  # E = kb (1 + cos), dE/dcos = kb
                 Eb = self.kb * np.sum(cos + 1)
                 pref = self.kb * np.ones_like(cos)
-            else:                # E = 0.5 kb (1 + cos)^2, dE/dcos = kb (1 + cos)
+            else:  # E = 0.5 kb (1 + cos)^2, dE/dcos = kb (1 + cos)
                 Eb = 0.5 * self.kb * np.sum((cos + 1) ** 2)
                 pref = self.kb * (cos + 1)
             du = (pref / luv)[:, None] * v - (pref * cos / lu2)[:, None] * u
@@ -200,9 +250,9 @@ class Gel:
         xc, fc = np.zeros((0, 3)), np.zeros(0)
         if on.any() and "c" in terms:
             pen, x, r, w, si, sj = pen[on], x[on], r[on], w[on], si[on], sj[on]
-            Ec = 0.5 * self.kw * self.s_ds * np.sum(pen ** 2)
-            fmag = self.kw * self.s_ds * pen          # outward force on the fiber at x
-            Fr = float(np.sum(fmag))                  # = total radial force on the sphere
+            Ec = 0.5 * self.kw * self.s_ds * np.sum(pen**2)
+            fmag = self.kw * self.s_ds * pen  # outward force on the fiber at x
+            Fr = float(np.sum(fmag))  # = total radial force on the sphere
             dEdx = -(fmag / r)[:, None] * x
             gi += [si, sj]
             gv_ += [(1 - w)[:, None] * dEdx, w[:, None] * dEdx]
@@ -218,25 +268,28 @@ class Gel:
         return Es + Eb + Ec, g[self.fidx].ravel()
 
 
-def patch_stats(x, f, R, a_cell=np.pi * 0.6 ** 2):
+def patch_stats(x, f, R, a_cell=np.pi * 0.6**2):
     """How unevenly the gel load is spread over cell-sized patches of the sphere.
     The sphere is cut into n = 4 pi R^2 / a_cell patches (a_cell = face of a cell of diameter 1.2;
     Fibonacci points, each contact force goes to the nearest point). Returns the fraction of patches
     with any load, the largest patch pressure / mean pressure, and the share of the total force
     carried by the most loaded 10% of patches."""
-    n = max(1, int(round(4 * np.pi * R ** 2 / a_cell)))
+    n = max(1, int(round(4 * np.pi * R**2 / a_cell)))
     k = np.arange(n) + 0.5
     z = 1 - 2 * k / n
-    phi = np.pi * (1 + 5 ** 0.5) * k
-    c = np.stack([np.sqrt(1 - z ** 2) * np.cos(phi), np.sqrt(1 - z ** 2) * np.sin(phi), z], axis=1)
+    phi = np.pi * (1 + 5**0.5) * k
+    c = np.stack([np.sqrt(1 - z**2) * np.cos(phi), np.sqrt(1 - z**2) * np.sin(phi), z], axis=1)
     if len(f) == 0 or f.sum() <= 0:
         return dict(n_patch=n, frac_loaded=0.0, patch_max_over_mean=np.nan, top10_share=np.nan)
     u = x / np.linalg.norm(x, axis=1)[:, None]
     load = np.bincount(np.argmax(u @ c.T, axis=1), f, minlength=n)
     srt = np.sort(load)[::-1]
-    return dict(n_patch=n, frac_loaded=float(np.mean(load > 0)),
-                patch_max_over_mean=float(srt[0] / load.mean()),
-                top10_share=float(srt[:max(1, n // 10)].sum() / load.sum()))
+    return dict(
+        n_patch=n,
+        frac_loaded=float(np.mean(load > 0)),
+        patch_max_over_mean=float(srt[0] / load.mean()),
+        top10_share=float(srt[: max(1, n // 10)].sum() / load.sum()),
+    )
 
 
 def closest_approach(A, d):
@@ -259,8 +312,12 @@ def gradcheck(path, kb, R=4.0, n_check=40, seed=1):
     touch_nodes = touch_nodes[gel.free[touch_nodes]]
     pos = {k: n for n, k in enumerate(gel.fidx)}
     cand_t = np.array([3 * pos[k] + m for k in touch_nodes for m in range(3)])
-    pick = np.concatenate([rng.choice(cand_t, n_check // 2, replace=False),
-                           rng.choice(3 * len(gel.fidx), n_check // 2, replace=False)])
+    pick = np.concatenate(
+        [
+            rng.choice(cand_t, n_check // 2, replace=False),
+            rng.choice(3 * len(gel.fidx), n_check // 2, replace=False),
+        ]
+    )
     out = {}
     for t, k in [("s", 0), ("b", 1), ("c", 2)]:
         g = gel.parts(Y, R, terms=t)[3][gel.fidx].ravel()
@@ -274,11 +331,16 @@ def gradcheck(path, kb, R=4.0, n_check=40, seed=1):
             fd = (gel.parts(Yp, R)[k] - gel.parts(Ym, R)[k]) / (2 * eps)
             worst = max(worst, abs(fd - g[q]) / max(abs(fd), abs(g[q]), 1e-3 * gmax, 1e-300))
         out[t] = (worst, gmax)
-    print(f"gradcheck {os.path.basename(os.path.dirname(path))} kb={kb}: "
-          f"{len(info['touch'])} segments "
-          f"touching; worst relative error over {len(pick)} coordinates: "
-          + ", ".join(f"{n} {out[t][0]:.1e} (|g| up to {out[t][1]:.2g})"
-                      for t, n in [("s", "stretch"), ("b", "bend"), ("c", "contact")]), flush=True)
+    print(
+        f"gradcheck {os.path.basename(os.path.dirname(path))} kb={kb}: "
+        f"{len(info['touch'])} segments "
+        f"touching; worst relative error over {len(pick)} coordinates: "
+        + ", ".join(
+            f"{n} {out[t][0]:.1e} (|g| up to {out[t][1]:.2g})"
+            for t, n in [("s", "stretch"), ("b", "bend"), ("c", "contact")]
+        ),
+        flush=True,
+    )
     return out
 
 
@@ -287,9 +349,12 @@ def run_case(path, kb, radii, R_far, periodic, kw, h, gtol, maxiter, maxiter_sub
     gel = Gel(path, kb, R_far=R_far, periodic=periodic, kw=kw, h=h)
     x = gel.X0[gel.fidx].ravel().copy()
     rows, prev = [], None
-    print(f"[{label}] {len(gel.fidx)} free nodes, {gel.n - len(gel.fidx)} clamped, "
-          f"{len(gel.bonds)} segments, "
-          f"{len(gel.bends)} bends", flush=True)
+    print(
+        f"[{label}] {len(gel.fidx)} free nodes, {gel.n - len(gel.fidx)} clamped, "
+        f"{len(gel.bonds)} segments, "
+        f"{len(gel.bends)} bends",
+        flush=True,
+    )
     R_prev = None
     for R in radii:
         tic = time.time()
@@ -304,12 +369,17 @@ def run_case(path, kb, radii, R_far, periodic, kw, h, gtol, maxiter, maxiter_sub
 
             def cb(xk):
                 count[0] += 1
-                if final and count[0] == mi // 2:      # pressure half-way: a convergence check
-                    half["P"] = gel.parts(gel.full(xk), Rs)[4]["F_r"] / (4 * np.pi * Rs ** 2)
+                if final and count[0] == mi // 2:  # pressure half-way: a convergence check
+                    half["P"] = gel.parts(gel.full(xk), Rs)[4]["F_r"] / (4 * np.pi * Rs**2)
 
-            res = minimize(gel.fun, x, jac=True, method="L-BFGS-B", callback=cb,
-                           options=dict(maxiter=mi, maxfun=2 * mi, gtol=gtol, ftol=1e-16,
-                                        maxcor=30, maxls=50))
+            res = minimize(
+                gel.fun,
+                x,
+                jac=True,
+                method="L-BFGS-B",
+                callback=cb,
+                options=dict(maxiter=mi, maxfun=2 * mi, gtol=gtol, ftol=1e-16, maxcor=30, maxls=50),
+            )
             x = res.x
             nit += res.nit
             if res.success:
@@ -328,33 +398,54 @@ def run_case(path, kb, radii, R_far, periodic, kw, h, gtol, maxiter, maxiter_sub
         near = closest_approach(Y[gel.bonds[:, 0]], d) < R + 2.0
         strain = np.abs(l - L0) / L0
         E = Es + Eb + Ec
-        V = 4.0 / 3.0 * np.pi * R ** 3
-        row = dict(case=label, p=label.split(":")[0], seed=7, kb=kb,
-                   boundary="periodic" if periodic else "clamped", R_far=R_far, kw=kw,
-                   R=round(R, 4), strain=(R - R_HOLE) / R_HOLE,
-                   P_force=info["F_r"] / (4 * np.pi * R ** 2), P_half=P_half, P_work=np.nan,
-                   P_force_trap=np.nan,
-                   E_total=E, E_stretch=Es, E_bend=Eb, E_contact=Ec, n_touch=len(info["touch"]),
-                   stretch_mean_near=float(strain[near].mean()) if near.any() else np.nan,
-                   stretch_max_near=float(strain[near].max()) if near.any() else np.nan,
-                   n_near=int(near.sum()), pen_max=info["pen_max"],
-                   **patch_stats(info["x"], info["f"], R),
-                   grad_max=float(np.abs(gf).max()), grad_norm=float(np.linalg.norm(gf)),
-                   n_iter=nit, n_free=len(gel.fidx), status=status,
-                   wall_s=round(time.time() - tic, 1))
+        V = 4.0 / 3.0 * np.pi * R**3
+        row = dict(
+            case=label,
+            p=label.split(":")[0],
+            seed=7,
+            kb=kb,
+            boundary="periodic" if periodic else "clamped",
+            R_far=R_far,
+            kw=kw,
+            R=round(R, 4),
+            strain=(R - R_HOLE) / R_HOLE,
+            P_force=info["F_r"] / (4 * np.pi * R**2),
+            P_half=P_half,
+            P_work=np.nan,
+            P_force_trap=np.nan,
+            E_total=E,
+            E_stretch=Es,
+            E_bend=Eb,
+            E_contact=Ec,
+            n_touch=len(info["touch"]),
+            stretch_mean_near=float(strain[near].mean()) if near.any() else np.nan,
+            stretch_max_near=float(strain[near].max()) if near.any() else np.nan,
+            n_near=int(near.sum()),
+            pen_max=info["pen_max"],
+            **patch_stats(info["x"], info["f"], R),
+            grad_max=float(np.abs(gf).max()),
+            grad_norm=float(np.linalg.norm(gf)),
+            n_iter=nit,
+            n_free=len(gel.fidx),
+            status=status,
+            wall_s=round(time.time() - tic, 1),
+        )
         if prev is not None:
             dV = V - prev["V"]
             row["P_work"] = (E - prev["E"]) / dV
             row["P_force_trap"] = 0.5 * (info["F_r"] + prev["F"]) * (R - prev["R"]) / dV
         prev = dict(V=V, E=E, F=info["F_r"], R=R)
         rows.append(row)
-        print(f"[{label}] R={R:.2f} e={row['strain']:+.2f} P_force={row['P_force']:.3e} "
-              f"(half-way {P_half:.3e}) "
-              f"P_work={row['P_work']:.3e} Es={Es:.3e} Eb={Eb:.3e} Ec={Ec:.2e} "
-              f"touch={row['n_touch']} "
-              f"str_mean={row['stretch_mean_near']:.2e} str_max={row['stretch_max_near']:.2e} "
-              f"pen={row['pen_max']:.3f} |g|max={row['grad_max']:.1e} it={nit} {status} "
-              f"{row['wall_s']}s", flush=True)
+        print(
+            f"[{label}] R={R:.2f} e={row['strain']:+.2f} P_force={row['P_force']:.3e} "
+            f"(half-way {P_half:.3e}) "
+            f"P_work={row['P_work']:.3e} Es={Es:.3e} Eb={Eb:.3e} Ec={Ec:.2e} "
+            f"touch={row['n_touch']} "
+            f"str_mean={row['stretch_mean_near']:.2e} str_max={row['stretch_max_near']:.2e} "
+            f"pen={row['pen_max']:.3f} |g|max={row['grad_max']:.1e} it={nit} {status} "
+            f"{row['wall_s']}s",
+            flush=True,
+        )
     return rows
 
 
@@ -378,21 +469,37 @@ def run_dynamic(path, kb, v, R0, R1, hold, dt, label, kw=50.0, h=0.5):
         E, g = gel.fun(x)
         if k % every == 0:
             Es, Eb, Ec, _, info = gel.parts(gel.full(x), R)
-            sp = np.linalg.norm(g.reshape(-1, 3), axis=1)          # node speed |mu F|, mu = 1
-            row = dict(case=label, p=label.split(":")[0], seed=7, kb=kb, v=v, t=round(t, 3),
-                       R=round(R, 4), strain=(R - R_HOLE) / R_HOLE,
-                       P_force=info["F_r"] / (4 * np.pi * R ** 2), E_stretch=Es,
-                       E_bend=Eb, E_contact=Ec, n_touch=len(info["touch"]), pen_max=info["pen_max"],
-                       speed_mean=float(sp.mean()), speed_max=float(sp.max()),
-                       n_moving=int((sp > 0.1 * v).sum()),
-                       wall_s=round(time.time() - tic, 1))
+            sp = np.linalg.norm(g.reshape(-1, 3), axis=1)  # node speed |mu F|, mu = 1
+            row = dict(
+                case=label,
+                p=label.split(":")[0],
+                seed=7,
+                kb=kb,
+                v=v,
+                t=round(t, 3),
+                R=round(R, 4),
+                strain=(R - R_HOLE) / R_HOLE,
+                P_force=info["F_r"] / (4 * np.pi * R**2),
+                E_stretch=Es,
+                E_bend=Eb,
+                E_contact=Ec,
+                n_touch=len(info["touch"]),
+                pen_max=info["pen_max"],
+                speed_mean=float(sp.mean()),
+                speed_max=float(sp.max()),
+                n_moving=int((sp > 0.1 * v).sum()),
+                wall_s=round(time.time() - tic, 1),
+            )
             rows.append(row)
             if (k // every) % 5 == 0:
-                print(f"[{label}] t={t:6.1f} R={R:.3f} P={row['P_force']:.3e} Es={Es:.3e} "
-                      f"Eb={Eb:.3e} "
-                      f"pen={row['pen_max']:.3f} touch={row['n_touch']} moving={row['n_moving']} "
-                      f"{row['wall_s']}s", flush=True)
-        x = x - dt * g                                             # dr = mu F dt, F = -grad E
+                print(
+                    f"[{label}] t={t:6.1f} R={R:.3f} P={row['P_force']:.3e} Es={Es:.3e} "
+                    f"Eb={Eb:.3e} "
+                    f"pen={row['pen_max']:.3f} touch={row['n_touch']} moving={row['n_moving']} "
+                    f"{row['wall_s']}s",
+                    flush=True,
+                )
+        x = x - dt * g  # dr = mu F dt, F = -grad E
     return rows
 
 
@@ -415,8 +522,10 @@ def plot(marks=()):
     """P_force vs cavity strain. Left: the clamped (R_far = 20) cases; right: boundary checks.
     marks: (label, surface radius) pairs drawn as vertical lines (where the organoid runs are)."""
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     with open(CSV) as f:
         rows = list(csv.DictReader(f))
     cases = []
@@ -433,9 +542,9 @@ def plot(marks=()):
         p, kb, bnd, rfar = rr[0]["p"], float(rr[0]["kb"]), rr[0]["boundary"], float(rr[0]["R_far"])
         kw = float(rr[0]["kw"])
         main = bnd == "clamped" and rfar == 20 and kw == 500
-        Pm = np.maximum(P, 1.3 * lo)          # P below the axis floor is drawn on the floor
+        Pm = np.maximum(P, 1.3 * lo)  # P below the axis floor is drawn on the floor
         lab = f"{p.replace('p', 'p = ')}, kb = {kb:g}"
-        wlc = c.endswith(":wlc")              # --bend wlc rows: kb (1 + cos theta) bending
+        wlc = c.endswith(":wlc")  # --bend wlc rows: kb (1 + cos theta) bending
         if wlc:
             lab += ", bend kb (1 + cos)"
         if main:
@@ -443,9 +552,17 @@ def plot(marks=()):
             axes[0].plot(e, Pm, ls, marker=mk, ms=3.5, lw=1.6, color=colors.get(p, "k"), label=lab)
             # faint copy on the right, to compare with the periodic box
             if p in ("p1.0", "p0.7") and not wlc:
-                axes[1].plot(e, Pm, "-" if kb < 0.01 else "--", marker="o" if kb < 0.01 else "s",
-                             ms=2.5, lw=1.0, alpha=0.4, color=colors.get(p, "k"),
-                             label=lab + ", clamped at r > 17.2")
+                axes[1].plot(
+                    e,
+                    Pm,
+                    "-" if kb < 0.01 else "--",
+                    marker="o" if kb < 0.01 else "s",
+                    ms=2.5,
+                    lw=1.0,
+                    alpha=0.4,
+                    color=colors.get(p, "k"),
+                    label=lab + ", clamped at r > 17.2",
+                )
         else:
             if bnd == "periodic":
                 extra = "periodic box, all nodes free"
@@ -457,8 +574,16 @@ def plot(marks=()):
                 ls, mk = (":", "^") if kb < 0.01 else ("-.", "v")
             else:
                 ls, mk = "--", "x"
-            axes[1].plot(e, Pm, ls, marker=mk, ms=4, lw=1.8, color=colors.get(p, "k"),
-                         label=f"{lab}, {extra}")
+            axes[1].plot(
+                e,
+                Pm,
+                ls,
+                marker=mk,
+                ms=4,
+                lw=1.8,
+                color=colors.get(p, "k"),
+                label=f"{lab}, {extra}",
+            )
     # engine dynamics (--dynamic): thick lines, right panel
     if os.path.exists(CSV_DYN):
         with open(CSV_DYN) as f:
@@ -469,83 +594,132 @@ def plot(marks=()):
             P = np.array([float(r["P_force"]) for r in rr])
             p, kb, v = rr[0]["p"], float(rr[0]["kb"]), float(rr[0]["v"])
             ls = ("-" if kb < 0.01 else (0, (4, 1, 1, 1))) if v < 0.05 else (0, (6, 2))
-            axes[1].plot(e, np.maximum(P, 1.3 * lo), ls=ls, lw=2.6, alpha=0.8,
-                         color=colors.get(p, "k"),
-                         label=f"{p.replace('p', 'p = ')}, kb = {kb:g}, "
-                               f"engine dynamics (periodic), speed {v:g}")
+            axes[1].plot(
+                e,
+                np.maximum(P, 1.3 * lo),
+                ls=ls,
+                lw=2.6,
+                alpha=0.8,
+                color=colors.get(p, "k"),
+                label=f"{p.replace('p', 'p = ')}, kb = {kb:g}, "
+                f"engine dynamics (periodic), speed {v:g}",
+            )
     eg = np.linspace(0.02, 1, 50)
     for ax in axes:
-        for y, txt in [(6.0, "P_h = 6: growth stops"), (0.6, "0.6: growth 10% slower"),
-                       (0.06, "0.06: 1% slower")]:
+        for y, txt in [
+            (6.0, "P_h = 6: growth stops"),
+            (0.6, "0.6: growth 10% slower"),
+            (0.06, "0.06: 1% slower"),
+        ]:
             ax.axhline(y, color="0.35", lw=1.0 if y > 0.1 else 0.7, ls="-" if y > 0.1 else "--")
             ax.text(-0.09, y * 1.15, txt, fontsize=7.5, color="0.25")
-        ax.plot(eg, 4 * 1e-6 * eg, color="0.55", lw=1.0, ls="-.",
-                label="linear elastic 4 G e, G = 1e-6")
+        ax.plot(
+            eg, 4 * 1e-6 * eg, color="0.55", lw=1.0, ls="-.", label="linear elastic 4 G e, G = 1e-6"
+        )
         for i, (txt, Rs) in enumerate(marks):
             es = (Rs - R_HOLE) / R_HOLE
             ax.axvline(es, color="0.7", lw=0.8)
-            ax.text(es + 0.008, 2.2e-7 if i % 2 == 0 else 1.2, txt, rotation=90, fontsize=7,
-                    color="0.4", va="bottom")
+            ax.text(
+                es + 0.008,
+                2.2e-7 if i % 2 == 0 else 1.2,
+                txt,
+                rotation=90,
+                fontsize=7,
+                color="0.4",
+                va="bottom",
+            )
         ax.set_yscale("log")
         ax.set_ylim(lo, 30)
         ax.set_xlim(-0.12, 1.03)
         ax.set_xlabel("cavity strain e = (R - 3.3) / 3.3   (R = rigid sphere radius)")
         ax.grid(alpha=0.25, which="both", lw=0.5)
-        ax.legend(fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=2,
-                  frameon=False)
+        ax.legend(
+            fontsize=7, loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=2, frameon=False
+        )
     axes[0].set_ylabel("gel pressure on the sphere  P_force")
     for ax in axes:
-        ax.text(0.99, 0.012, "points on the floor: P < 1e-7", transform=ax.transAxes, ha="right",
-                fontsize=6.5, color="0.45")
+        ax.text(
+            0.99,
+            0.012,
+            "points on the floor: P < 1e-7",
+            transform=ax.transAxes,
+            ha="right",
+            fontsize=6.5,
+            color="0.45",
+        )
     axes[0].set_title("Gel alone, clamped at r > 17.2: connectivity p and bending kb", fontsize=10)
-    axes[1].set_title("Boundary check: clamped (faint), periodic box with all nodes free "
-                      "(as in the engine),\nand the engine's own dynamics (thick, sphere growing "
-                      "at the organoid's speed)", fontsize=9)
+    axes[1].set_title(
+        "Boundary check: clamped (faint), periodic box with all nodes free "
+        "(as in the engine),\nand the engine's own dynamics (thick, sphere growing "
+        "at the organoid's speed)",
+        fontsize=9,
+    )
     fig.tight_layout()
     fig.savefig(PNG, dpi=160, bbox_inches="tight")
     print("wrote", PNG)
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cases", nargs="+",
-                    default=["p1.0:0.001", "p0.7:0.001", "p1.0:0.5", "p0.7:0.5"],
-                    help="gel:kb pairs; gel = p1.0, p0.9, p0.8, p0.7 (seed 7 inputs)")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--cases",
+        nargs="+",
+        default=["p1.0:0.001", "p0.7:0.001", "p1.0:0.5", "p0.7:0.5"],
+        help="gel:kb pairs; gel = p1.0, p0.9, p0.8, p0.7 (seed 7 inputs)",
+    )
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--R-far", type=float, default=20.0)
-    ap.add_argument("--periodic", action="store_true",
-                    help="free every node, periodic box (no clamp)")
+    ap.add_argument(
+        "--periodic", action="store_true", help="free every node, periodic box (no clamp)"
+    )
     ap.add_argument("--kw", type=float, default=500.0)
     ap.add_argument("--h", type=float, default=0.4, help="largest spacing of contact test points")
-    ap.add_argument("--R", type=float, nargs=3, default=[3.0, 6.6, 0.3],
-                    metavar=("START", "STOP", "STEP"))
+    ap.add_argument(
+        "--R", type=float, nargs=3, default=[3.0, 6.6, 0.3], metavar=("START", "STOP", "STEP")
+    )
     ap.add_argument("--substeps", type=int, default=3)
     ap.add_argument("--gtol", type=float, default=1e-9)
-    ap.add_argument("--maxiter", type=int, default=3000,
-                    help="L-BFGS iterations at each recorded R")
-    ap.add_argument("--maxiter-sub", type=int, default=600,
-                    help="L-BFGS iterations at each sub-step")
-    ap.add_argument("--dynamic", type=float, nargs="+", metavar="V",
-                    help="engine dynamics at these sphere speeds instead of minimization "
-                         "(periodic gel)")
+    ap.add_argument(
+        "--maxiter", type=int, default=3000, help="L-BFGS iterations at each recorded R"
+    )
+    ap.add_argument(
+        "--maxiter-sub", type=int, default=600, help="L-BFGS iterations at each sub-step"
+    )
+    ap.add_argument(
+        "--dynamic",
+        type=float,
+        nargs="+",
+        metavar="V",
+        help="engine dynamics at these sphere speeds instead of minimization " "(periodic gel)",
+    )
     ap.add_argument("--R-dyn", type=float, nargs=2, default=[2.6, 4.9], metavar=("R0", "R1"))
-    ap.add_argument("--hold", type=float, default=5.0,
-                    help="time units at R1 after the growth (--dynamic)")
-    ap.add_argument("--dt", type=float, default=0.005,
-                    help="time step of --dynamic (engine: 0.005)")
+    ap.add_argument(
+        "--hold", type=float, default=5.0, help="time units at R1 after the growth (--dynamic)"
+    )
+    ap.add_argument(
+        "--dt", type=float, default=0.005, help="time step of --dynamic (engine: 0.005)"
+    )
     ap.add_argument("--gradcheck", action="store_true")
-    ap.add_argument("--bend", choices=["original", "wlc"], default="original",
-                    help="bending energy: original 0.5 kb (1+cos)^2, or wlc kb (1+cos) "
-                         "(engine 'fiber ks l0 kb 1')")
+    ap.add_argument(
+        "--bend",
+        choices=["original", "wlc"],
+        default="original",
+        help="bending energy: original 0.5 kb (1+cos)^2, or wlc kb (1+cos) "
+        "(engine 'fiber ks l0 kb 1')",
+    )
     ap.add_argument("--plot-only", action="store_true")
-    ap.add_argument("--mark", nargs="*",
-                    default=["p1.0 t=80:3.25", "p1.0 t=130:4.90", "p0.7 t=130:4.98"],
-                    help="label:R vertical lines; default = organoid surface_radius from "
-                         "frames.pkl of ecm_p1.0_s7 (t=80), long_ecm_p1.0_s7 and "
-                         "long_ecm_p0.7_s7 (t=130)")
+    ap.add_argument(
+        "--mark",
+        nargs="*",
+        default=["p1.0 t=80:3.25", "p1.0 t=130:4.90", "p0.7 t=130:4.98"],
+        help="label:R vertical lines; default = organoid surface_radius from "
+        "frames.pkl of ecm_p1.0_s7 (t=80), long_ecm_p1.0_s7 and "
+        "long_ecm_p0.7_s7 (t=130)",
+    )
     a = ap.parse_args()
-    BEND = a.bend   # module-level switch read by Gel.parts (this block runs at module level)
+    BEND = a.bend  # module-level switch read by Gel.parts (this block runs at module level)
     inp = os.path.join(HERE, "inputs")
     if a.gradcheck:
         for p in ["p1.0", "p0.7"]:
@@ -557,8 +731,16 @@ if __name__ == "__main__":
             p, kb = c.split(":")
             for v in a.dynamic:
                 label = f"{p}:{float(kb):g}:v{v:g}" + (":wlc" if BEND == "wlc" else "")
-                rows = run_dynamic(os.path.join(inp, f"{p}_seed{a.seed}", "ECM.topo"), float(kb), v,
-                                   a.R_dyn[0], a.R_dyn[1], a.hold, a.dt, label)
+                rows = run_dynamic(
+                    os.path.join(inp, f"{p}_seed{a.seed}", "ECM.topo"),
+                    float(kb),
+                    v,
+                    a.R_dyn[0],
+                    a.R_dyn[1],
+                    a.hold,
+                    a.dt,
+                    label,
+                )
                 for r in rows:
                     r["seed"] = a.seed
                 save_rows(rows, CSV_DYN, FIELDS_DYN)
@@ -575,9 +757,20 @@ if __name__ == "__main__":
                 label += f":kw{a.kw:g}"
             if BEND == "wlc":
                 label += ":wlc"
-            rows = run_case(os.path.join(inp, f"{p}_seed{a.seed}", "ECM.topo"), float(kb), radii,
-                            a.R_far, a.periodic, a.kw, a.h, a.gtol, a.maxiter, a.maxiter_sub,
-                            a.substeps, label)
+            rows = run_case(
+                os.path.join(inp, f"{p}_seed{a.seed}", "ECM.topo"),
+                float(kb),
+                radii,
+                a.R_far,
+                a.periodic,
+                a.kw,
+                a.h,
+                a.gtol,
+                a.maxiter,
+                a.maxiter_sub,
+                a.substeps,
+                label,
+            )
             for r in rows:
                 r["seed"] = a.seed
             save_rows(rows)

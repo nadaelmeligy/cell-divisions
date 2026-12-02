@@ -21,7 +21,6 @@ import numpy as np
 
 from bud_cavity import INP, BudGel, ce, check_contact, measure, relax
 
-
 RADIUS = 4.8
 HEIGHT = 0.6
 GROW_TIME = 18
@@ -42,8 +41,9 @@ def evolve(gel, initial, *, bud):
             gel.select_samples(gel.full(x), RADIUS + gel.height)
         _, force_gradient = gel.fun(x)
         if step % interval == 0:
-            rows = measure(gel, x, "bud" if bud else "round", "+x", step,
-                           np.abs(force_gradient).max())
+            rows = measure(
+                gel, x, "bud" if bud else "round", "+x", step, np.abs(force_gradient).max()
+            )
             data = {row["region"]: row for row in rows}
             frames.append(gel.full(x))
             heights.append(gel.height)
@@ -52,8 +52,11 @@ def evolve(gel, initial, *, bud):
             if not np.isfinite(frames[-1]).all() or data["tip"]["max_penetration"] >= ce.RANGE:
                 raise RuntimeError(f"Invalid coordinates or interior contact at t={t:g}")
             if step % round(6 / DT) == 0:
-                print(f"{'Bud' if bud else 'Round'} t={t:g} height={gel.height:.2f} "
-                      f"tip={loads[-1][0]:.3f} flanks={loads[-1][1]:.3f}", flush=True)
+                print(
+                    f"{'Bud' if bud else 'Round'} t={t:g} height={gel.height:.2f} "
+                    f"tip={loads[-1][0]:.3f} flanks={loads[-1][1]:.3f}",
+                    flush=True,
+                )
         x -= DT * force_gradient
     return np.asarray(frames), np.asarray(heights), np.asarray(loads)
 
@@ -76,12 +79,22 @@ def main(output):
     bud_frames, heights, bud_load = evolve(gel, initial, bud=True)
     _, _, round_load = evolve(gel, initial, bud=False)
     np.testing.assert_allclose(bud_load[0], round_load[0], atol=1e-12)
-    np.savez_compressed(output, times=np.arange(len(heights)) * FRAME_DT, frames=bud_frames,
-                        heights=heights, bud_load=bud_load, round_load=round_load,
-                        bonds=gel.bonds, l0=ce.L0)
+    np.savez_compressed(
+        output,
+        times=np.arange(len(heights)) * FRAME_DT,
+        frames=bud_frames,
+        heights=heights,
+        bud_load=bud_load,
+        round_load=round_load,
+        bonds=gel.bonds,
+        l0=ce.L0,
+    )
     delta_tip, delta_flanks = bud_load[-1] - round_load[-1]
-    print(f"Final changes: tip {delta_tip:+.4f}, flanks {delta_flanks:+.4f}; "
-          f"saved {len(heights)} frames", flush=True)
+    print(
+        f"Final changes: tip {delta_tip:+.4f}, flanks {delta_flanks:+.4f}; "
+        f"saved {len(heights)} frames",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

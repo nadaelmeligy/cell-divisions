@@ -23,6 +23,7 @@ Every curve is the mean over the seeds; the band is +-1 standard deviation betwe
 
     python3 experiments/ecm_connectivity/analyse.py
 """
+
 import csv
 import glob
 import os
@@ -80,14 +81,19 @@ def band(ax, t, y, color, label):
 
 
 def timeseries(runs):
-    keys = [("n_cells", "number of cells"), ("surface_radius", "organoid radius"),
-            ("n_links", "cell-ECM linkers"),
-            ("mean_abs_fiber_strain_near", "mean |fiber stretch| near the organoid"),
-            ("order_near",
-             "fiber alignment S, within 2 of surface\n(+1 radial, 0 random, -0.5 wrapping)"),
-            ("rot_near", "fiber rotation since t = 0 (deg), within 2"),
-            ("disp_near", "fiber movement since t = 0, within 2"),
-            ("order_far", "fiber alignment S, 4-8 from surface (control)")]
+    keys = [
+        ("n_cells", "number of cells"),
+        ("surface_radius", "organoid radius"),
+        ("n_links", "cell-ECM linkers"),
+        ("mean_abs_fiber_strain_near", "mean |fiber stretch| near the organoid"),
+        (
+            "order_near",
+            "fiber alignment S, within 2 of surface\n(+1 radial, 0 random, -0.5 wrapping)",
+        ),
+        ("rot_near", "fiber rotation since t = 0 (deg), within 2"),
+        ("disp_near", "fiber movement since t = 0, within 2"),
+        ("order_far", "fiber alignment S, 4-8 from surface (control)"),
+    ]
     fig, axes = plt.subplots(2, 4, figsize=(19, 8.5), dpi=130)
     for ax, (key, title) in zip(axes.flat, keys):
         for p in P_VALUES:
@@ -98,8 +104,10 @@ def timeseries(runs):
         ax.set_xlabel("time")
         ax.grid(alpha=0.3)
     axes[0, 0].legend()
-    fig.suptitle("Growing organoid in gels of different connectivity p "
-                 "(mean of 3 gels, band = +-1 SD)", fontsize=13)
+    fig.suptitle(
+        "Growing organoid in gels of different connectivity p " "(mean of 3 gels, band = +-1 SD)",
+        fontsize=13,
+    )
     fig.tight_layout()
     fig.savefig(OUT / "timeseries.png")
     plt.close(fig)
@@ -107,9 +115,11 @@ def timeseries(runs):
 
 def versus_growth(runs):
     """Fiber alignment, rotation and movement against organoid size instead of time."""
-    keys = [("order_near", "fiber alignment S within 2 of surface"),
-            ("rot_near", "fiber rotation since t = 0 (deg)"),
-            ("disp_near", "fiber movement since t = 0")]
+    keys = [
+        ("order_near", "fiber alignment S within 2 of surface"),
+        ("rot_near", "fiber rotation since t = 0 (deg)"),
+        ("disp_near", "fiber movement since t = 0"),
+    ]
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.3), dpi=130)
     for ax, (key, title) in zip(axes, keys):
         for p in P_VALUES:
@@ -118,8 +128,9 @@ def versus_growth(runs):
             for k, (_, fr) in enumerate(runs[p]):
                 x = [f["n_cells"] for f in fr]
                 y = [f.get(key, np.nan) for f in fr]
-                ax.plot(x, y, color=COLORS[p], lw=1.4, alpha=0.85,
-                        label=f"p = {p}" if k == 0 else None)
+                ax.plot(
+                    x, y, color=COLORS[p], lw=1.4, alpha=0.85, label=f"p = {p}" if k == 0 else None
+                )
         ax.set_title(title, fontsize=10)
         ax.set_xlabel("number of cells (organoid size)")
         ax.grid(alpha=0.3)
@@ -132,8 +143,12 @@ def versus_growth(runs):
 
 def profiles(runs):
     mids = 0.5 * (gv.SHELL_EDGES[1:] + gv.SHELL_EDGES[:-1])
-    keys = [("order", "fiber alignment S"), ("rot", "rotation since t = 0 (deg)"),
-            ("disp", "movement since t = 0"), ("density", "fiber segments per unit volume")]
+    keys = [
+        ("order", "fiber alignment S"),
+        ("rot", "rotation since t = 0 (deg)"),
+        ("disp", "movement since t = 0"),
+        ("density", "fiber segments per unit volume"),
+    ]
     fig, axes = plt.subplots(1, 4, figsize=(17, 4.3), dpi=130)
     for ax, (key, title) in zip(axes, keys):
         for p in P_VALUES:
@@ -146,15 +161,27 @@ def profiles(runs):
                 if key == "density":
                     R = last["surface_radius"]
                     r_in, r_out = R + gv.SHELL_EDGES[:-1], R + gv.SHELL_EDGES[1:]
-                    vol = 4.0 / 3.0 * np.pi * (np.clip(r_out, 0, None) ** 3
-                                               - np.clip(r_in, 0, None) ** 3)
+                    vol = (
+                        4.0
+                        / 3.0
+                        * np.pi
+                        * (np.clip(r_out, 0, None) ** 3 - np.clip(r_in, 0, None) ** 3)
+                    )
                     ys.append(prof["n"] / vol)
                 else:
                     ys.append(prof[key])
             ys = np.array(ys, float)
             m, sd = np.nanmean(ys, axis=0), np.nanstd(ys, axis=0)
-            ax.errorbar(mids[1:], m[1:], yerr=sd[1:], color=COLORS[p], marker="o", ms=4, capsize=2,
-                        label=f"p = {p}")
+            ax.errorbar(
+                mids[1:],
+                m[1:],
+                yerr=sd[1:],
+                color=COLORS[p],
+                marker="o",
+                ms=4,
+                capsize=2,
+                label=f"p = {p}",
+            )
         ax.set_title(title, fontsize=10)
         ax.set_xlabel("distance outside the organoid surface")
         ax.grid(alpha=0.3)
@@ -202,11 +229,14 @@ def growth_only(runs):
             m = y.mean(axis=0)
             ax.plot(t, m, ls, color=COLORS[p], lw=2, label=f"p = {p}" if (col != 2) else None)
             if y.shape[0] > 1:
-                ax.fill_between(t, m - y.std(axis=0), m + y.std(axis=0), color=COLORS[p],
-                                alpha=0.15, lw=0)
+                ax.fill_between(
+                    t, m - y.std(axis=0), m + y.std(axis=0), color=COLORS[p], alpha=0.15, lw=0
+                )
         table[p] = [c[n - 1] for c in curves]
-    axes[0].set_title("fiber rotation since t = 10 (deg)\n"
-                      "solid: within 2 of surface, dotted: 4-8 away", fontsize=10)
+    axes[0].set_title(
+        "fiber rotation since t = 10 (deg)\n" "solid: within 2 of surface, dotted: 4-8 away",
+        fontsize=10,
+    )
     axes[1].set_title("fiber movement since t = 10, within 2 of surface", fontsize=10)
     for ax in axes:
         ax.set_xlabel("time")
@@ -237,20 +267,36 @@ def long_runs():
         pairs.append((seed, a, b))
     if not pairs:
         return
-    panels = [("n_cells", "number of cells: p = 1.0 vs p = 0.7 in the same gel (% difference)",
-               lambda x, y: 100.0 * (x - y) / y),
-              ("mean_P", "mean cell pressure: p = 1.0 minus p = 0.7 in the same gel",
-               lambda x, y: x - y),
-              ("mean_abs_fiber_strain_near", "mean |fiber stretch| near the organoid", None)]
+    panels = [
+        (
+            "n_cells",
+            "number of cells: p = 1.0 vs p = 0.7 in the same gel (% difference)",
+            lambda x, y: 100.0 * (x - y) / y,
+        ),
+        ("mean_P", "mean cell pressure: p = 1.0 minus p = 0.7 in the same gel", lambda x, y: x - y),
+        ("mean_abs_fiber_strain_near", "mean |fiber stretch| near the organoid", None),
+    ]
     fig, axes = plt.subplots(1, 3, figsize=(16, 4.3), dpi=130)
     for ax, (key, title, diff) in zip(axes, panels):
         for k, (seed, a, b) in enumerate(pairs):
             t = sorted(set(a) & set(b))
             if diff is None:
-                ax.plot(t, [a[i][key] for i in t], color=COLORS["1.0"], lw=1.4, alpha=0.8,
-                        label="p = 1.0" if k == 0 else None)
-                ax.plot(t, [b[i][key] for i in t], color=COLORS["0.7"], lw=1.4, alpha=0.8,
-                        label="p = 0.7" if k == 0 else None)
+                ax.plot(
+                    t,
+                    [a[i][key] for i in t],
+                    color=COLORS["1.0"],
+                    lw=1.4,
+                    alpha=0.8,
+                    label="p = 1.0" if k == 0 else None,
+                )
+                ax.plot(
+                    t,
+                    [b[i][key] for i in t],
+                    color=COLORS["0.7"],
+                    lw=1.4,
+                    alpha=0.8,
+                    label="p = 0.7" if k == 0 else None,
+                )
             else:
                 ax.plot(t, [diff(a[i][key], b[i][key]) for i in t], lw=1.6, label=f"gel {seed}")
         ax.axhline(0, color="k", lw=0.8)
@@ -258,8 +304,10 @@ def long_runs():
         ax.set_xlabel("time")
         ax.grid(alpha=0.3)
         ax.legend()
-    fig.suptitle("Runs continued to t = 130: does the better-connected gel push back on the "
-                 "organoid?", fontsize=12)
+    fig.suptitle(
+        "Runs continued to t = 130: does the better-connected gel push back on the " "organoid?",
+        fontsize=12,
+    )
     fig.tight_layout()
     fig.savefig(OUT / "feedback_long.png")
     plt.close(fig)
@@ -282,19 +330,28 @@ def main():
             z, eff = bond_info(p, seed)
             last, first = fr[-1], fr[0]
             r10 = since10.get(p, [None] * 3)[k] if p in since10 and k < len(since10[p]) else None
-            rows.append(dict(p=p, effective_p=eff, bonds_per_node=z, seed=seed, t_end=last["t"],
-                             cells=last["n_cells"],
-                             organoid_radius=round(last["surface_radius"], 3),
-                             order_near_start=round(first["order_near"], 3),
-                             order_near_end=round(last["order_near"], 3),
-                             order_far_end=round(last["order_far"], 3),
-                             rot_near_since0=round(last["rot_near"], 2),
-                             rot_far_since0=round(last["rot_far"], 2),
-                             disp_near_since0=round(last["disp_near"], 3),
-                             rot_near_since10=round(float(r10[1]), 2) if r10 is not None else "",
-                             disp_near_since10=round(float(r10[3]), 3) if r10 is not None else "",
-                             mean_P_end=round(last["mean_P"], 3), linkers_end=last["n_links"],
-                             fiber_points_inside=last["fiber_points_inside"]))
+            rows.append(
+                dict(
+                    p=p,
+                    effective_p=eff,
+                    bonds_per_node=z,
+                    seed=seed,
+                    t_end=last["t"],
+                    cells=last["n_cells"],
+                    organoid_radius=round(last["surface_radius"], 3),
+                    order_near_start=round(first["order_near"], 3),
+                    order_near_end=round(last["order_near"], 3),
+                    order_far_end=round(last["order_far"], 3),
+                    rot_near_since0=round(last["rot_near"], 2),
+                    rot_far_since0=round(last["rot_far"], 2),
+                    disp_near_since0=round(last["disp_near"], 3),
+                    rot_near_since10=round(float(r10[1]), 2) if r10 is not None else "",
+                    disp_near_since10=round(float(r10[3]), 3) if r10 is not None else "",
+                    mean_P_end=round(last["mean_P"], 3),
+                    linkers_end=last["n_links"],
+                    fiber_points_inside=last["fiber_points_inside"],
+                )
+            )
     with open(OUT / "summary.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()

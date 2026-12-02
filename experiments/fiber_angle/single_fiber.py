@@ -29,6 +29,7 @@ dynamic  no pins, 30 segments (a p = 1.0 fiber spans the box), the engine's upda
 Output: results/single_fiber.csv, results/single_fiber.png and a summary table on stdout.
     python3 experiments/fiber_angle/single_fiber.py
 """
+
 import csv
 import os
 
@@ -68,12 +69,12 @@ def forces(Y, R, kb, bend, k, ns):
         g[2:] += dv
         g[1:-1] -= du + dv
     w = (np.arange(ns) + 0.5) / ns
-    x = Y[:-1, None, :] + w[None, :, None] * d[:, None, :]          # test points (segment, ns, 3)
+    x = Y[:-1, None, :] + w[None, :, None] * d[:, None, :]  # test points (segment, ns, 3)
     r = np.linalg.norm(x, axis=2)
     pen = np.maximum(R + RANGE - r, 0.0)
     ds = L0 / ns
-    E += 0.5 * k * ds * np.sum(pen ** 2)
-    fx = (k * ds * pen / r)[..., None] * x            # outward push on the fiber; dE/dx = -fx
+    E += 0.5 * k * ds * np.sum(pen**2)
+    fx = (k * ds * pen / r)[..., None] * x  # outward push on the fiber; dE/dx = -fx
     g[:-1] -= np.sum((1 - w)[None, :, None] * fx, axis=1)
     g[1:] -= np.sum(w[None, :, None] * fx, axis=1)
     return E, g, float(np.sum(k * ds * pen))
@@ -111,28 +112,46 @@ def run_static(kind, a, bend, kb, rng):
     Y[free] += 1e-3 * rng.standard_normal((free.sum(), 3))
     Y0, x, rows = Y.copy(), Y[free].ravel(), []
     for R in np.round(np.arange(R0, R0 + 1.0 + 1e-9, 0.05), 4):
+
         def fun(z):
             Yz = Y.copy()
             Yz[free] = z.reshape(-1, 3)
             E, g, _ = forces(Yz, R, kb, bend, 500.0, 8)
             return E, g[free].ravel()
-        res = minimize(fun, x, jac=True, method="L-BFGS-B",
-                       options=dict(maxiter=20000, maxfun=40000, gtol=1e-12, ftol=1e-16,
-                                    maxcor=30, maxls=50))
+
+        res = minimize(
+            fun,
+            x,
+            jac=True,
+            method="L-BFGS-B",
+            options=dict(maxiter=20000, maxfun=40000, gtol=1e-12, ftol=1e-16, maxcor=30, maxls=50),
+        )
         x = res.x
         Yz = Y.copy()
         Yz[free] = x.reshape(-1, 3)
         E, g, F = forces(Yz, R, kb, bend, 500.0, 8)
         l = np.linalg.norm(Yz[1:] - Yz[:-1], axis=1)
-        rows.append(dict(mode="static", kind=kind, a=a, bend=bend, kb=kb, seed=0, R=R,
-                         delta=round(R - R0, 4),
-                         t=np.nan, F=F, strain_max=float(np.max(np.abs(l - L0)) / L0),
-                         tip_lateral=float(np.linalg.norm((Yz[0] - Y0[0])[:2])),
-                         grad_max=float(np.abs(g[free]).max()),
-                         status="ok" if res.success else "maxiter",
-                         # the sphere has reached a pinned node: the push-back is then set by the
-                         # pin, not the fiber
-                         pins_overrun=bool(R + RANGE >= np.linalg.norm(Y[fixed], axis=1).min())))
+        rows.append(
+            dict(
+                mode="static",
+                kind=kind,
+                a=a,
+                bend=bend,
+                kb=kb,
+                seed=0,
+                R=R,
+                delta=round(R - R0, 4),
+                t=np.nan,
+                F=F,
+                strain_max=float(np.max(np.abs(l - L0)) / L0),
+                tip_lateral=float(np.linalg.norm((Yz[0] - Y0[0])[:2])),
+                grad_max=float(np.abs(g[free]).max()),
+                status="ok" if res.success else "maxiter",
+                # the sphere has reached a pinned node: the push-back is then set by the
+                # pin, not the fiber
+                pins_overrun=bool(R + RANGE >= np.linalg.norm(Y[fixed], axis=1).min()),
+            )
+        )
     return rows
 
 
@@ -149,15 +168,27 @@ def run_dynamic(kind, bend, kb, seed, n=30, v=0.033, t_push=30.0, T=1e-4, dt=0.0
         _, g, F = forces(Y, R, kb, bend, 50.0, ns)
         acc.append(F)
         Y = Y - dt * g + np.sqrt(2 * T * dt) * rng.standard_normal(Y.shape)
-        if (s + 1) % every == 0:                       # mean force over the last time unit
+        if (s + 1) % every == 0:  # mean force over the last time unit
             l = np.linalg.norm(Y[1:] - Y[:-1], axis=1)
-            rows.append(dict(mode="dynamic", kind=kind, a=n, bend=bend, kb=kb, seed=seed,
-                             R=round(R, 4),
-                             delta=round(R - R0, 4), t=round(t + dt, 3), F=float(np.mean(acc)),
-                             strain_max=float(np.max(np.abs(l - L0)) / L0),
-                             tip_lateral=(float(np.linalg.norm(Y[0, :2])) if kind == "tip"
-                                          else np.nan),
-                             grad_max=np.nan, status="ok", pins_overrun=False))
+            rows.append(
+                dict(
+                    mode="dynamic",
+                    kind=kind,
+                    a=n,
+                    bend=bend,
+                    kb=kb,
+                    seed=seed,
+                    R=round(R, 4),
+                    delta=round(R - R0, 4),
+                    t=round(t + dt, 3),
+                    F=float(np.mean(acc)),
+                    strain_max=float(np.max(np.abs(l - L0)) / L0),
+                    tip_lateral=(float(np.linalg.norm(Y[0, :2])) if kind == "tip" else np.nan),
+                    grad_max=np.nan,
+                    status="ok",
+                    pins_overrun=False,
+                )
+            )
             acc = []
     return rows
 
@@ -179,19 +210,25 @@ def main():
 
     import pandas as pd
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
     d = pd.DataFrame(rows)
     st = d[(d["mode"] == "static") & ~d["pins_overrun"].astype(bool)]
-    print("STATIC (no drag): F at push delta = 0.25 / 0.5 / 1.0 "
-          "('pinned': the sphere has reached a pinned node); fails = minimizer not converged")
+    print(
+        "STATIC (no drag): F at push delta = 0.25 / 0.5 / 1.0 "
+        "('pinned': the sphere has reached a pinned node); fails = minimizer not converged"
+    )
     for (bend, kb), gb in st.groupby(["bend", "kb"], sort=False):
         for (kind, a), gg in gb.groupby(["kind", "a"], sort=False):
             F = [gg.loc[np.isclose(gg["delta"], x), "F"] for x in (0.25, 0.5, 1.0)]
-            print(f"  {bend:8s} kb={kb:<6g} {kind:6s} {a:>3}: "
-                  + " / ".join(f"{x.iloc[0]:.2e}" if len(x) else "pinned  " for x in F)
-                  + f"   strain_max {gg['strain_max'].iloc[-1]:.3f}  "
-                  f"fails {int((gg['status'] != 'ok').sum())}")
+            print(
+                f"  {bend:8s} kb={kb:<6g} {kind:6s} {a:>3}: "
+                + " / ".join(f"{x.iloc[0]:.2e}" if len(x) else "pinned  " for x in F)
+                + f"   strain_max {gg['strain_max'].iloc[-1]:.3f}  "
+                f"fails {int((gg['status'] != 'ok').sum())}"
+            )
     dy = d[d["mode"] == "dynamic"]
     print("DYNAMIC (drag, 5 seeds): mean F over t = 0-10 / 10-20 / 20-30 (sphere speed 0.033)")
     for (bend, kb, kind), gg in dy.groupby(["bend", "kb", "kind"], sort=False):
@@ -209,8 +246,14 @@ def main():
                 lab = rf"flat, held $\pm${a} seg"
             else:
                 lab = rf"ends at organoid, psi = {a}$^\circ$"
-            ax.semilogy(gg["delta"], np.maximum(gg["F"], 1e-7), "o-", ms=3,
-                        color=colors[f"{kind} {a}"], label=lab)
+            ax.semilogy(
+                gg["delta"],
+                np.maximum(gg["F"], 1e-7),
+                "o-",
+                ms=3,
+                color=colors[f"{kind} {a}"],
+                label=lab,
+            )
         ax.set_title(f"one fiber, no drag: {bend} bend, kb = {kb:g}")
         ax.set_xlabel(r"how far the organoid has pushed in, $\delta$")
         ax.set_ylabel("push-back force F on the organoid")
@@ -223,8 +266,13 @@ def main():
         lab = f"{'end-on' if kind == 'tip' else 'flat'}, {bend} kb = {kb:g}"
         ax.plot(mm.index * 0.033, mm.values, ls, label=lab)
     ax.axhline(31 * 0.033, color="grey", lw=0.8, ls=":")
-    ax.text(0.02, 31 * 0.033 * 1.02, "drag of the whole fiber (31 nodes x 0.033)", fontsize=7,
-            color="grey")
+    ax.text(
+        0.02,
+        31 * 0.033 * 1.02,
+        "drag of the whole fiber (31 nodes x 0.033)",
+        fontsize=7,
+        color="grey",
+    )
     ax.set_title("one free 30-segment fiber, with drag (speed 0.033)")
     ax.set_xlabel(r"how far the organoid has pushed in, $\delta$")
     ax.set_ylabel("push-back force F (mean of 5 noise seeds)")

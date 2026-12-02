@@ -10,6 +10,7 @@ cell 8734, whose division failed in the real run (so the retry path is tested as
 
     python3 experiments/reference_checks/check_division_memory.py
 """
+
 import shutil
 import sys
 import tempfile
@@ -32,10 +33,14 @@ def mothers_for(topo, rng, extra=()):
     real = sorted(c for c, (_, typ) in C.items() if typ > 0)
     first = int(rng.choice(real))
     owners = gv.polygon_cells(C)
-    neighbours = sorted({o for f in C[first][0] for o, _ in owners[f]
-                         if o != first and C[o][1] > 0})
-    rest = [int(c) for c in rng.choice(real, size=10, replace=False)
-            if c != first and c not in neighbours]
+    neighbours = sorted(
+        {o for f in C[first][0] for o, _ in owners[f] if o != first and C[o][1] > 0}
+    )
+    rest = [
+        int(c)
+        for c in rng.choice(real, size=10, replace=False)
+        if c != first and c not in neighbours
+    ]
     return [first] + neighbours[:4] + rest + [c for c in extra if c in C], real
 
 
@@ -50,8 +55,15 @@ def run(func, src_topo, conf, mothers, real, seed):
     name, n, divisions = func(d, src_topo.name, list(mothers), V0, rng)
     dt = time.perf_counter() - tic
     files = {p.name: p.read_bytes() for p in sorted(d.glob("divided_*.topo"))}
-    out = dict(name=name, n=n, divisions=divisions, V0=V0, rng=rng.bit_generator.state,
-               files=files, seconds=dt)
+    out = dict(
+        name=name,
+        n=n,
+        divisions=divisions,
+        V0=V0,
+        rng=rng.bit_generator.state,
+        files=files,
+        seconds=dt,
+    )
     shutil.rmtree(d)
     return out
 
@@ -69,6 +81,7 @@ def failing(check, fail_first, fail_all):
         if mother in fail_all or (mother % 3 == 0 and counts[mother] <= fail_first):
             return False, "forced failure (test)", None
         return check(topo_path, mother, daughters, vol_mother, messages, dicts=dicts)
+
     return wrapped
 
 
@@ -90,9 +103,11 @@ def main():
         ok = all(same.values())
         ok_all &= ok
         verdict = "IDENTICAL" if ok else "DIFFERENT " + str([k for k, v in same.items() if not v])
-        print(f"t = {t:2d}, forced failures: {len(mothers)} mothers, {old['n']} divided  "
-              f"{verdict}  "
-              f"time {old['seconds']:.1f} s -> {new['seconds']:.1f} s")
+        print(
+            f"t = {t:2d}, forced failures: {len(mothers)} mothers, {old['n']} divided  "
+            f"{verdict}  "
+            f"time {old['seconds']:.1f} s -> {new['seconds']:.1f} s"
+        )
     for t, extra in ((20, ()), (40, ()), (60, ()), (80, (8734,))):
         seg = RUN / f"seg_{t:07d}"
         topo = seg / f"{t:07d}.sample.topo"
@@ -103,9 +118,11 @@ def main():
         ok = all(same.values())
         ok_all &= ok
         verdict = "IDENTICAL" if ok else "DIFFERENT " + str([k for k, v in same.items() if not v])
-        print(f"t = {t:2d}: {len(real)} cells, {len(mothers)} mothers, {old['n']} divided, "
-              f"{len(old['files'])} files  {verdict}  "
-              f"time {old['seconds']:.1f} s -> {new['seconds']:.1f} s")
+        print(
+            f"t = {t:2d}: {len(real)} cells, {len(mothers)} mothers, {old['n']} divided, "
+            f"{len(old['files'])} files  {verdict}  "
+            f"time {old['seconds']:.1f} s -> {new['seconds']:.1f} s"
+        )
     print("PASS" if ok_all else "FAIL")
     return 0 if ok_all else 1
 

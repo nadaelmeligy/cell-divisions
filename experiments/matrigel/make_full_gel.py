@@ -10,6 +10,7 @@ Matrigel). The engine's rest length 2.83 is the bond length. Nodes keep the coll
 "linkable" flag (the hole-surface nodes); toolbox/linkers.py can grab any node anyway. Writes
 experiments/matrigel/inputs/mesh_p1.0_seed7/{ECM.topo, sample.topo}.
 """
+
 import os
 import shutil
 import sys
@@ -45,6 +46,8 @@ with open(os.path.join(OUT, "ECM.topo"), "w") as f:
         f.write(f"{k} {i} {j}\n")
 shutil.copy(os.path.join(SRC, "sample.topo"), os.path.join(OUT, "sample.topo"))
 r = np.linalg.norm(X, axis=1)
-print(f"{len(nodes)} collagen nodes -> {len(X)} sites, {len(pairs)} strands "
-      f"({2 * len(pairs) / len(X):.1f} per site), "
-      f"nearest site {r.min():.2f}, linkable {sum(flag.values())}")
+print(
+    f"{len(nodes)} collagen nodes -> {len(X)} sites, {len(pairs)} strands "
+    f"({2 * len(pairs) / len(X):.1f} per site), "
+    f"nearest site {r.min():.2f}, linkable {sum(flag.values())}"
+)
