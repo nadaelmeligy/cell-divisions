@@ -1,8 +1,8 @@
-## ECM connectivity and gel-organoid feedback
+## Fiber bond fraction and gel-organoid feedback
 
 **Question.** As the organoid grows it pushes the fibers, which could change how hard the gel pushes
 back on the outer cells and so which cells grow or move. Does that happen in the model, and what
-does the gel's connectivity p (bond probability) do?
+does the fraction p of fiber bonds the gel keeps do?
 
 **Setup.** Pressure-limited growth (P_h = 6), biology linker rules, cell-fiber contact (k = 50,
 range 0.2), the 29-cell start. Gels: `scripts/tvm/ECM64.py --hole-radius 2.5 --p <p> --seed <s>` in
@@ -13,15 +13,15 @@ run twice, mirrored.
 **How to run** (from the repository root):
 
 ```bash
-bash experiments/ecm_connectivity/run_sweep.sh          # 12 uniform-gel runs, t = 0-80
-python3 experiments/ecm_connectivity/analyse.py         # timeseries, profiles, summary.csv
-python3 experiments/ecm_connectivity/half_gel.py        # drift statistics, half_gel.png
-python3 experiments/ecm_connectivity/feedback_screen.py # cell-rule screen
-python3 experiments/ecm_connectivity/cavity_expansion.py --periodic --cases p1.0:0.001   # push-back
+bash experiments/fiber_bond_fraction/run_sweep.sh          # 12 uniform-gel runs, t = 0-80
+python3 experiments/fiber_bond_fraction/analyse.py         # timeseries, profiles, summary.csv
+python3 experiments/fiber_bond_fraction/half_gel.py        # drift statistics, half_gel.png
+python3 experiments/fiber_bond_fraction/feedback_screen.py # cell-rule screen
+python3 experiments/fiber_bond_fraction/cavity_expansion.py --periodic --cases p1.0:0.001   # push-back
 ```
 
 Half-gel runs: `python3 run_growth.py --name half_<side>_s<s> --init-dir
-experiments/ecm_connectivity/inputs/half_<side>_seed<s> --seed <s> --t-start 0 --t-link 1 --t-end 80
+experiments/fiber_bond_fraction/inputs/half_<side>_seed<s> --seed <s> --t-start 0 --t-link 1 --t-end 80
 --no-movie`. Runs are continued with `--start-from runs/<name>` (cells that pull: add
 `--shrink-start 80 --shrink-speed 0.2`).
 
@@ -52,5 +52,5 @@ organoid; the mirror pairs cancel them.
 
 The gels in `inputs/` were made before `ECM64.py` sorted the loop-cutting step and split the
 middle planes of half gels evenly; regenerating them changes about 3% of the segments.
-`runs/gel_connectivity/p*_seed*` and `runs/stiffness_gradient/*` are in `runs/`; the other runs read here
+`runs/fiber_bond_fraction/p*_seed*` and `runs/stiffness_gradient/*` are in `runs/`; the other runs read here
 (`ecm_p*_s*`, `fb_*`, the half gels of seeds 8-10) are archived outside the repository.

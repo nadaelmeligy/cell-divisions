@@ -64,9 +64,8 @@ One folder per question in `experiments/`, each with a README:
 
 - `alignment`: what makes the fibers wrap around the organoid (contact, not linker pull).
 - `contact_sweep`: whether that depends on the form of the contact force.
-- `ecm_connectivity`: gel connectivity, gel-organoid feedback and durotaxis in half gels.
+- `fiber_bond_fraction`: how many fiber bonds the gel keeps, gel-organoid feedback and durotaxis in half gels.
 - `fiber_angle`: which fiber angles carry the gel's push-back.
-- `matrigel`: the same questions in a Matrigel-like spring mesh.
 - `reference_checks`: reference, restart, mesh and equivalence checks.
 - `stiffness`: shear modulus of the gel and of the tissue.
 

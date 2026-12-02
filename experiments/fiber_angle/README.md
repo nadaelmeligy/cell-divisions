@@ -37,5 +37,5 @@ For a bud, a net under tension T pushes with P = T (kappa1 + kappa2); on a bud's
 wrapped fibers are curved. `bud_cavity.py` and `bud_cavity_dynamics.py` compare the contact load per
 area on the tip and flanks of a small bud with the same patches of a round cavity.
 
-The organoid runs read by `organoid_angle.py`, `runs/gel_connectivity/p1.0_seed7-9` and
-`runs/gel_connectivity/p0.7_seed7-9`, are in `runs/`.
+The organoid runs read by `organoid_angle.py`, `runs/fiber_bond_fraction/p1.0_seed7-9` and
+`runs/fiber_bond_fraction/p0.7_seed7-9`, are in `runs/`.

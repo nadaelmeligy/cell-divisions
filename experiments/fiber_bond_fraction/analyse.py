@@ -8,8 +8,8 @@ Reads runs/ecm_p<p>_s<seed>/ (made by run_sweep.sh) and writes to results/:
   profiles.png     the same quantities vs distance from the organoid surface, at the last time
   rotation_growth_only.png   fiber rotation counted from t = 10 (after the linkers have attached)
   summary.csv      one row per run: the numbers at the last time
-  feedback_long.png  the runs continued to t = 130 (runs/gel_connectivity/p1.0_seed<seed> vs
-                   runs/gel_connectivity/p0.7_seed<seed>, made with run_growth.py --start-from):
+  feedback_long.png  the runs continued to t = 130 (runs/fiber_bond_fraction/p1.0_seed<seed> vs
+                   runs/fiber_bond_fraction/p0.7_seed<seed>, made with run_growth.py --start-from):
                    p = 1.0 minus p = 0.7 in the same gel, over time
 
 Quantities (see ecm_structure in toolbox/growthViz.py; "near" = within 2 of the organoid
@@ -21,7 +21,7 @@ surface, "far" = 4-8 away):
   disp    how far each segment's midpoint has moved since the reference time
 Every curve is the mean over the seeds; the band is +-1 standard deviation between seeds.
 
-    python3 experiments/ecm_connectivity/analyse.py
+    python3 experiments/fiber_bond_fraction/analyse.py
 """
 
 import csv
@@ -39,7 +39,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from toolbox import growthViz as gv  # noqa: E402
 
-OUT = ROOT / "experiments/ecm_connectivity/results"
+OUT = ROOT / "experiments/fiber_bond_fraction/results"
 P_VALUES = ["1.0", "0.9", "0.8", "0.7"]
 COLORS = {"1.0": "#1b4f9c", "0.9": "#3d8fd1", "0.8": "#e08a2c", "0.7": "#c0392b"}
 
@@ -55,7 +55,7 @@ def load_runs():
 
 
 def bond_info(p, seed):
-    log = ROOT / f"experiments/ecm_connectivity/inputs/p{p}_seed{seed}/ECM_generation.log"
+    log = ROOT / f"experiments/fiber_bond_fraction/inputs/p{p}_seed{seed}/ECM_generation.log"
     z = eff = np.nan
     for line in open(log):
         if line.startswith("connectivity:"):
@@ -255,9 +255,9 @@ def long_runs():
     numbers (these runs predate the engine seed, so their thermal noise is not shared), so the
     difference within a gel isolates the effect of p."""
     pairs = []
-    for d in sorted(glob.glob(str(ROOT / "runs/gel_connectivity/p1.0_seed*"))):
+    for d in sorted(glob.glob(str(ROOT / "runs/fiber_bond_fraction/p1.0_seed*"))):
         seed = d.rsplit("_seed", 1)[-1]
-        d07 = ROOT / f"runs/gel_connectivity/p0.7_seed{seed}"
+        d07 = ROOT / f"runs/fiber_bond_fraction/p0.7_seed{seed}"
         if not (os.path.exists(f"{d}/frames.pkl") and (d07 / "frames.pkl").exists()):
             continue
         with open(f"{d}/frames.pkl", "rb") as f:

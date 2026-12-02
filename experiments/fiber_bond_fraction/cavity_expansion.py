@@ -33,7 +33,7 @@ just past R_far is not lost); terms of clamped nodes only are constant and dropp
 engine.
 --dynamic V does not minimize: it runs the engine's own dynamics, overdamped dr/dt = mu F (mu = 1,
 explicit Euler, dt = 0.005, as Run.cpp), on the periodic gel around a sphere whose radius grows at
-speed V (0.033 = the organoid's surface speed between t = 80 and 130 in runs/gel_connectivity/p1.0_seed7) from
+speed V (0.033 = the organoid's surface speed between t = 80 and 130 in runs/fiber_bond_fraction/p1.0_seed7) from
 2.6 to 4.9, then holds it for 5 time units; contact as the engine (kw = 50 per unit length, test
 points <= 0.5 apart). This shows how much of the gel's push-back in the engine is drag of the fiber
 nodes rather than elasticity. One row per time unit goes to results/cavity_expansion_dynamic.csv
@@ -48,18 +48,18 @@ unevenly the load is spread over cell-sized patches of the sphere (patch_stats).
 Run from the repository root (single process; ~4-5 min per clamped case, ~25 min per --periodic case
 with the coarser radii below). The --R-far 28 case is a boundary check, --dynamic 0.066 a speed
 check:
-    python3 experiments/ecm_connectivity/cavity_expansion.py --gradcheck    # gradient check first
-    python3 experiments/ecm_connectivity/cavity_expansion.py    # p 1.0 and 0.7, kb 0.001 and 0.5
-    python3 experiments/ecm_connectivity/cavity_expansion.py --cases p0.8:0.001 p0.9:0.001
-    python3 experiments/ecm_connectivity/cavity_expansion.py --cases p1.0:0.001 --R-far 28
-    python3 experiments/ecm_connectivity/cavity_expansion.py --cases p1.0:0.001 --periodic \
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --gradcheck    # gradient check first
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py    # p 1.0 and 0.7, kb 0.001 and 0.5
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --cases p0.8:0.001 p0.9:0.001
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --cases p1.0:0.001 --R-far 28
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --cases p1.0:0.001 --periodic \
         --R 3.0 6.6 0.6 --substeps 2
-    python3 experiments/ecm_connectivity/cavity_expansion.py --cases p0.7:0.001 --periodic \
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --cases p0.7:0.001 --periodic \
         --R 3.0 6.6 0.6 --substeps 2
-    python3 experiments/ecm_connectivity/cavity_expansion.py --cases p1.0:0.001 p0.7:0.001 \
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --cases p1.0:0.001 p0.7:0.001 \
         --dynamic 0.033    # ~4 min each
-    python3 experiments/ecm_connectivity/cavity_expansion.py --cases p1.0:0.001 --dynamic 0.066
-    python3 experiments/ecm_connectivity/cavity_expansion.py --plot-only
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --cases p1.0:0.001 --dynamic 0.066
+    python3 experiments/fiber_bond_fraction/cavity_expansion.py --plot-only
 Rows are appended to the csv (a case run again replaces its old rows); the png is redrawn from the
 csv.
 """
@@ -715,8 +715,8 @@ if __name__ == "__main__":
         nargs="*",
         default=["p1.0 t=80:3.25", "p1.0 t=130:4.90", "p0.7 t=130:4.98"],
         help="label:R vertical lines; default = organoid surface_radius from "
-        "frames.pkl of ecm_p1.0_s7 (t=80), gel_connectivity/p1.0_seed7 and "
-        "gel_connectivity/p0.7_seed7 (t=130)",
+        "frames.pkl of ecm_p1.0_s7 (t=80), fiber_bond_fraction/p1.0_seed7 and "
+        "fiber_bond_fraction/p0.7_seed7 (t=130)",
     )
     a = ap.parse_args()
     BEND = a.bend  # module-level switch read by Gel.parts (this block runs at module level)

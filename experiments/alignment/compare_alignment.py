@@ -2,7 +2,7 @@
 
 Prints one CSV row per run and time: the movie's midpoint measure, length-weighted and endpoint
 variants, and the measure of the original analysis scripts (cellCenter.txt origin, fixed radial
-bins). Reads runs/ecm_p*_s7, gel_connectivity/p*_seed7 and extended_ecm_p*_s7.
+bins). Reads runs/ecm_p*_s7, fiber_bond_fraction/p*_seed7 and extended_ecm_p*_s7.
     python3 experiments/alignment/compare_alignment.py
 """
 

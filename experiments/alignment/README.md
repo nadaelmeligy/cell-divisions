@@ -8,7 +8,7 @@ linkers are passive (rest length = length at attachment) instead of attaching st
 exact face-center forces, mesh validation, T = 1e-4, doubling time 10 and one shared seed:
 
 ```bash
-COMMON="--init-dir experiments/ecm_connectivity/inputs/p1.0_seed7 --seed 7 --engine-seed 7 \
+COMMON="--init-dir experiments/fiber_bond_fraction/inputs/p1.0_seed7 --seed 7 --engine-seed 7 \
   --t-start 0 --t-link 1 --t-end 80 --doubling-time 10 --face-center-forces exact \
   --validate-topology --link-rules biology --no-movie"
 python3 run_growth.py --name contact_and_links/all_forces        $COMMON --contact 50 0.2

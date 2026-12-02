@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 half_gel.py -- does an organoid in a gel that is well connected on one half and loose on the other
-move toward one side? Gels: experiments/ecm_connectivity/inputs/half_<L>left_<R>right_seed<s>/
+move toward one side? Gels: experiments/fiber_bond_fraction/inputs/half_<L>left_<R>right_seed<s>/
 (ECM64.py --p <R> --p-left <L>). Each seed is run twice, mirrored: A = p0.7left_p1.0right
 (stiff half at +x) and B = p1.0left_p0.7right (stiff half at -x).
 
@@ -19,8 +19,8 @@ Also per run, averaged over a time window: surface-cell pressure on the stiff vs
 value per surface cell, side from its surface faces) and linker tension ks (length - rest length) on
 each side (rest length from frames.pkl 'link_rest', or from the run's shrink schedule).
 
-Writes experiments/ecm_connectivity/results/half_gel.png and prints the tables.
-    python3 experiments/ecm_connectivity/half_gel.py
+Writes experiments/fiber_bond_fraction/results/half_gel.png and prints the tables.
+    python3 experiments/fiber_bond_fraction/half_gel.py
 """
 
 import glob
@@ -35,7 +35,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-OUT = ROOT / "experiments/ecm_connectivity/results"
+OUT = ROOT / "experiments/fiber_bond_fraction/results"
 os.environ.setdefault("MPLBACKEND", "Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from scipy import stats  # noqa: E402

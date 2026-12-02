@@ -8,11 +8,11 @@ each segment and shares each push between the two nodes like a lever, (1 - w) an
 touching the ball with one end is therefore pushed harder at that end, which turns it flat. Test:
 remove that torque completely. Contact acts only on the nodes (test points at w = 0 and w = 1 only,
 each standing for half the segment), so every push goes straight to one node and no contact force
-can rotate a segment. Everything else as experiments/matrigel/ball_cohort.py: rigid ball R = 3.0 ..
+can rotate a segment. Everything else as the growing-ball test: rigid ball R = 3.0 ..
 6.6, gel relaxed to its energy minimum after each step, clamped beyond 20, k = 50, delta = 0.2.
 
 Prediction written before the run: the same strands still turn flat (S near -0.4 to -0.5 at R = 6.6)
-in both gels, because an expanding ball squeezes the gel along the radius and stretches it around
+because an expanding ball squeezes the gel along the radius and stretches it around
 the ball (hoop stretch), and that deformation alone rotates strands toward flat; the lever torque is
 not needed.
 
@@ -31,14 +31,13 @@ from scipy.optimize import minimize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "ecm_connectivity"))
+sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_bond_fraction"))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_angle"))
 import cavity_expansion as ce  # noqa: E402
 import cavity_angle as ca  # noqa: E402
 
 ce.RANGE, ce.BEND = 0.2, "original"
-COLLAGEN = os.path.join(ROOT, "experiments", "ecm_connectivity", "inputs", "p1.0_seed7", "ECM.topo")
-MESH = os.path.join(ROOT, "experiments", "matrigel", "inputs", "mesh_p1.0_seed7", "ECM.topo")
+COLLAGEN = os.path.join(ROOT, "experiments", "fiber_bond_fraction", "inputs", "p1.0_seed7", "ECM.topo")
 
 
 def node_only_samples(self, segs):
@@ -49,27 +48,6 @@ def node_only_samples(self, segs):
     self.s_ds = ce.L0 / 2
     self.ns = 2
 
-
-class MeshGel(ce.Gel):
-    """ce.Gel for single-bond strands with no bending (as experiments/matrigel/ball_cohort.py)."""
-
-    def __init__(self, path, R_far, clamp_width, kw, h):
-        nodes, _, fibers = ce.gv.read_ecm(path)
-        ids = sorted(nodes)
-        idx = {i: k for k, i in enumerate(ids)}
-        X = np.array([nodes[i] for i in ids])
-        bonds = np.array([(idx[p], idx[q]) for f in fibers for p, q in zip(f[:-1], f[1:])])
-        free = np.linalg.norm(X, axis=1) < R_far - clamp_width
-        keep_b = free[bonds].any(axis=1)
-        used = np.unique(np.concatenate([bonds[keep_b].ravel(), np.flatnonzero(free)]))
-        loc = -np.ones(len(X), int)
-        loc[used] = np.arange(len(used))
-        self.X0, self.free = X[used].copy(), free[used]
-        self.fidx = np.flatnonzero(self.free)
-        self.bonds, self.bends = loc[bonds[keep_b]], np.zeros((0, 3), int)
-        self.kb, self.kw, self.h, self.periodic = 0.0, kw, h, False
-        self.n, self.R = len(used), 0.0
-        self.set_samples(np.arange(len(self.bonds)))
 
 
 def S_of(gel, Y, sel=None, R=None):
@@ -84,15 +62,11 @@ def S_of(gel, Y, sel=None, R=None):
 
 
 rows = []
-# the engine-like segment contact is in experiments/matrigel/results/ball_cohort.csv
 ce.Gel.set_samples = node_only_samples
 contact = "nodes only"
-for name in ("collagen", "mesh10"):
+for name in ("collagen",):
     ce.KS = 10.0
-    if name == "collagen":
-        gel = ce.Gel(COLLAGEN, 0.001, R_far=20.0, kw=50.0, h=0.4)
-    else:
-        gel = MeshGel(MESH, 20.0, 2.83, 50.0, 0.4)
+    gel = ce.Gel(COLLAGEN, 0.001, R_far=20.0, kw=50.0, h=0.4)
     x = gel.X0[gel.fidx].ravel().copy()
     _, rm0 = S_of(gel, gel.full(x), R=3.0)
     cohort = (rm0 >= 3.15) & (rm0 < 5.15)

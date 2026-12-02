@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 cavity_angle.py -- in the cavity test (the gel alone, a rigid sphere growing in the organoid's hole;
-gel model of experiments/ecm_connectivity/cavity_expansion.py: the engine's stretch, bend and
+gel model of experiments/fiber_bond_fraction/cavity_expansion.py: the engine's stretch, bend and
 contact terms), which fiber angles carry the gel's push-back, and does cutting fibers of one angle
 matter more than cutting the same number of another? psi = angle between a fiber segment and the
 sphere's normal at a contact point: |cos psi| = 1 end-on, 0 lying flat on the sphere.
@@ -34,10 +34,10 @@ from scipy.optimize import minimize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "ecm_connectivity"))
+sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_bond_fraction"))
 import cavity_expansion as ce  # noqa: E402
 
-INP = os.path.join(ROOT, "experiments", "ecm_connectivity", "inputs")
+INP = os.path.join(ROOT, "experiments", "fiber_bond_fraction", "inputs")
 CSV = os.path.join(HERE, "results", "cavity_angle.csv")
 EDGES = np.array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0 + 1e-9])
 

@@ -32,7 +32,7 @@ from scipy.optimize import minimize
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-sys.path.insert(0, os.path.join(ROOT, "experiments", "ecm_connectivity"))
+sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_bond_fraction"))
 sys.path.insert(0, os.path.join(ROOT, "experiments", "fiber_angle"))
 import cavity_expansion as ce  # noqa: E402
 import cavity_angle as ca  # noqa: E402
@@ -40,7 +40,7 @@ import cavity_angle as ca  # noqa: E402
 k, delta = float(sys.argv[1]), float(sys.argv[2])
 ce.RANGE = delta  # read by ce.Gel.parts and ca.split at call time
 ce.BEND = "original"
-COLLAGEN = os.path.join(ROOT, "experiments", "ecm_connectivity", "inputs", "p1.0_seed7", "ECM.topo")
+COLLAGEN = os.path.join(ROOT, "experiments", "fiber_bond_fraction", "inputs", "p1.0_seed7", "ECM.topo")
 gel = ce.Gel(COLLAGEN, 0.001, R_far=20.0, kw=k, h=0.4)
 
 

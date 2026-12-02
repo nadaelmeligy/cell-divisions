@@ -18,10 +18,10 @@ runs/<run>/frames.pkl:
                    runs is against 1.5)
   fiber_stretch    mean |fiber stretch| near the organoid (from frames.pkl)
 
-Writes experiments/ecm_connectivity/results/feedback_screen.png (one column per cell rule, p = 1.0
+Writes experiments/fiber_bond_fraction/results/feedback_screen.png (one column per cell rule, p = 1.0
 blue vs p = 0.7 red) and feedback_screen.csv (all times, all runs).
 
-    python3 experiments/ecm_connectivity/feedback_screen.py
+    python3 experiments/fiber_bond_fraction/feedback_screen.py
 """
 
 import csv
@@ -34,7 +34,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "experiments/ecm_connectivity/results"
+OUT = ROOT / "experiments/fiber_bond_fraction/results"
 os.environ.setdefault("MPLBACKEND", "Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
@@ -55,7 +55,7 @@ except ImportError:  # older scipy
 
 
 RULES = {  # column title: run name pattern ({p} = 1.0 or 0.7)
-    "baseline (P_h = 6)": "gel_connectivity/p{p}_seed7",
+    "baseline (P_h = 6)": "fiber_bond_fraction/p{p}_seed7",
     "pressure-sensitive (P_h = 3)": "fb_ph3_p{p}_s7",
     "cells pull (linkers shrink)": "fb_pull_p{p}_s7",
     "P_h = 3 + cells pull": "fb_ph3pull_p{p}_s7",

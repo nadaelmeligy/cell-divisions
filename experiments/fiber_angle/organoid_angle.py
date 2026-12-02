@@ -3,8 +3,8 @@
 organoid_angle.py -- in the organoid runs, which fibers push back on the organoid and which hold its
 linkers hardest, by fiber angle?
 
-Reads runs/<run>/frames.pkl at t = 90, 100, ..., 130 for gel_connectivity/p1.0_seed7-9 and
-gel_connectivity/p0.7_seed7-9 (cells grow, no pulling; contact k = 50, range 0.2; linkers ks = 10, rest 1.5).
+Reads runs/<run>/frames.pkl at t = 90, 100, ..., 130 for fiber_bond_fraction/p1.0_seed7-9 and
+fiber_bond_fraction/p0.7_seed7-9 (cells grow, no pulling; contact k = 50, range 0.2; linkers ks = 10, rest 1.5).
 Push: the organoid surface is the frame's 'surf' faces (between a real cell and the medium), split
   into fan triangles (face center + two neighboring corners, as in the engine), each normal
   pointing away from its own cell's center. Test points every <= 0.5 along each nearby fiber
@@ -34,7 +34,7 @@ from scipy.stats import spearmanr
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
-RUNS = [f"gel_connectivity/p{p}_seed{s}" for p in ("1.0", "0.7") for s in (7, 8, 9)]
+RUNS = [f"fiber_bond_fraction/p{p}_seed{s}" for p in ("1.0", "0.7") for s in (7, 8, 9)]
 TIMES = [90, 100, 110, 120, 130]
 RANGE, H = 0.2, 0.5
 EDGES = np.array([0.0, 0.2, 0.4, 0.6, 0.8, 1.0 + 1e-9])

@@ -108,10 +108,8 @@ CONFIG = dict(
     k_on=1.0,  # per time unit
     k_off=0.1,  # per time unit
     capture=3.0,  # a face can grab any ECM node within this distance, outside the cell
-    # How many linkers one ECM node may hold. 1 = the original rule (every collagen-like run). The
-    # Matrigel-like mesh merges the 3 crosslink nodes of each lattice site into one node, so it uses
-    # 3 to keep the binding slots per site (experiments/matrigel/README.md). Bookkeeping only: the
-    # forces of several linkers on one node simply add (Energy/FiberLink.cpp).
+    # How many linkers one ECM node may hold (1 = the original rule). Bookkeeping only: the forces
+    # of several linkers on one node simply add (Energy/FiberLink.cpp).
     link_node_capacity=1,
     # --- cell-fiber contact (fibers cannot enter cells) --------------------------------
     contact=(50.0, 0.2),  # k (per unit fiber length), range (fiber "thickness"). k = 0: off

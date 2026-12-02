@@ -41,7 +41,6 @@ in delta, S at R = 6.6 stays between -0.25 and -0.32 and flat fibers carry 97-10
 Softer contact lets fibers sink deeper and lowers the push by at most ~20%.
 
 With contact on the nodes only, the same strands (midpoints starting 3.15 to 5.15 from the center)
-end just as flat (S = -0.49 at R = 6.0 in the collagen-like gel and -0.50 in the Matrigel-like mesh,
-the same as with contact along the segment). The flattening comes from the geometry of a growing
+end just as flat (S = -0.49 at R = 6.0, the same as with contact along the segment). The flattening comes from the geometry of a growing
 ball pushing on a connected gel (radial squeeze, hoop stretch), not from how the contact force is
 spread. Friction and other force laws (Hertz, hard wall) are not covered.
