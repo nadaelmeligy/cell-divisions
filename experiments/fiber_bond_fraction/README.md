@@ -16,6 +16,7 @@ run twice, mirrored.
 bash experiments/fiber_bond_fraction/run_sweep.sh          # 12 uniform-gel runs, t = 0-80
 python3 experiments/fiber_bond_fraction/analyse.py         # timeseries, profiles, summary.csv
 python3 experiments/fiber_bond_fraction/half_gel.py        # drift statistics, half_gel.png
+python3 experiments/fiber_bond_fraction/half_gel.py linker # linker test, linker_test.png
 python3 experiments/fiber_bond_fraction/feedback_screen.py # cell-rule screen
 python3 experiments/fiber_bond_fraction/cavity_expansion.py --periodic --cases p1.0:0.001   # push-back
 ```
@@ -23,7 +24,8 @@ python3 experiments/fiber_bond_fraction/cavity_expansion.py --periodic --cases p
 Half-gel runs: `python3 run_growth.py --name half_<side>_s<s> --init-dir
 experiments/fiber_bond_fraction/inputs/half_<side>_seed<s> --seed <s> --t-start 0 --t-link 1 --t-end 80
 --no-movie`. Runs are continued with `--start-from runs/<name>` (cells that pull: add
-`--shrink-start 80 --shrink-speed 0.2`).
+`--shrink-start 80 --shrink-speed 0.2`). The linker test reruns the seed-7 pair with `--engine-seed 7`,
+once as is, once with `--link-ks 0` and once with `--link-rest attach`.
 
 **Results.**
 
@@ -43,12 +45,15 @@ experiments/fiber_bond_fraction/inputs/half_<side>_seed<s> --seed <s> --t-start 
 4. *Cells that pull raise their own pressure.* With linkers shrinking from t = 80, surface-cell
    pressure rises by 0.4-0.7 and growth slows slightly, because the surface cells are deformed
    (more area, more cortex tension), not because the gel tightens (`feedback_screen.png`).
+5. *The drift needs the linker force.* The seed-7 mirror pair, rerun with the same seeds after the
+   force-balance fix: +0.15 toward the well-connected half by t = 80 with the usual linkers, -0.005
+   with the linker force off and -0.03 with passive linkers; sideways drift stays below 0.02.
+   One seed pair (`linker_test.png`).
 
 The bending energy 1/2 kb (1 + cos theta)^2 has no stiffness against small bends, so raising kb
 barely stiffens the gel; `--fiber-bend wlc` (kb (1 + cos theta)) resists earlier
-(`cavity_expansion.py --bend wlc`). The engine's medium forces skip organoid surface vertices of
-type >= 3 (`Energy/Volume.cpp`, `Energy/Interface.cpp`), which gives small net kicks to the
-organoid; the mirror pairs cancel them.
+(`cavity_expansion.py --bend wlc`). Results 1-4 were run before the force-balance fix (medium
+cells now push on all their corners, `CHANGES.md`); the mirror pairs cancel the net kicks it removed.
 
 The gels in `inputs/` were made before `ECM64.py` sorted the loop-cutting step and split the
 middle planes of half gels evenly; regenerating them changes about 3% of the segments.

@@ -21,6 +21,7 @@ each side (rest length from frames.pkl 'link_rest', or from the run's shrink sch
 
 Writes experiments/fiber_bond_fraction/results/half_gel.png and prints the tables.
     python3 experiments/fiber_bond_fraction/half_gel.py
+    python3 experiments/fiber_bond_fraction/half_gel.py linker   # linker test, linker_test.png
 """
 
 import glob
@@ -214,5 +215,36 @@ def main():
                 print(f"{run} | {t0}-{t1} | {dP:+.3f} | {Ts:.3f} / {To:.3f}")
 
 
+LINKER_TEST = {
+    "usual": "usual linkers",
+    "no_link_force": "linker force off",
+    "passive_links": "passive linkers",
+}
+
+
+def linker_test():
+    """Mirror-pair drift of the seed-7 pair with each linker setting (runs/stiffness_gradient/linker_test)."""
+    fig, ax = plt.subplots(figsize=(7, 4), dpi=150)
+    for variant, label in LINKER_TEST.items():
+        base = f"stiffness_gradient/linker_test/{variant}"
+        ta, tb = (track(f"{base}/{s}", load(f"{base}/{s}")) for s in ("stiff_right", "stiff_left"))
+        ts = sorted(set(ta) & set(tb))
+        g = np.array([(ta[t] - ta[1] - tb[t] + tb[1]) / 2 for t in ts])
+        line = ax.plot(ts, g[:, 0], lw=2, label=label)[0]
+        ax.plot(ts, np.hypot(g[:, 1], g[:, 2]), ":", lw=1, color=line.get_color())
+        print(
+            f"{label}: {g[-1, 0]:+.3f} toward the stiff half, {np.hypot(*g[-1, 1:]):.3f} sideways"
+        )
+    ax.axhline(0, color="0.8", lw=0.8)
+    ax.set_xlabel("time")
+    ax.set_ylabel("drift toward the stiff half (dotted: sideways)")
+    ax.legend(frameon=False)
+    fig.tight_layout()
+    fig.savefig(OUT / "linker_test.png")
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:] == ["linker"]:
+        linker_test()
+    else:
+        main()
