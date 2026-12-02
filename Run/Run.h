@@ -41,7 +41,7 @@ class Run;
 #include "../ECM/Link.h"
 #include "../Energy/FiberElasticity.h"
 #include "../Energy/FiberLink.h"
-#include "../Energy/CellFiberContact.h"  // CHANGED 2026-11: new cell-fiber contact force
+#include "../Energy/CellFiberContact.h"
 //#include "../Contact/Contact.h"
 #include "Box.h"
 
@@ -75,7 +75,7 @@ class Run {
     Interface * interface_;
     FiberElasticity * fiberElasticity_;
     FiberLink * fiberLink_;
-    CellFiberContact * cellFiberContact_;  // CHANGED 2026-11: new cell-fiber contact force
+    CellFiberContact * cellFiberContact_;
 //    Contact * contact_;
     Reconnection * reconnection_;
     Box * box_;
@@ -90,22 +90,15 @@ class Run {
     std::vector<Link *> links_;
     std::vector<Polygon *> boundaryPolygons_;
     std::vector<Edge *> boundaryEdges_;
-    // CHANGED 2026-11: restarting with the previous run's linkers (see Run::loadLinks)
-    bool linksLoaded_;                     // true if loadLinks() read at least one linker from links.input
-    std::vector<Node *> pendingFreeNodes_; // engine rules: ECM nodes loadLinks() could not put back on
-                                           // their saved face; checkLinks() re-attaches them
-    // CHANGED 2026-11: conf line 'linkrules python'. The engine then never creates or re-attaches
-    // linkers itself: it starts from the linkers in links.input (several per cell allowed, one per
-    // face) and removes one only when its face is deleted. Python (linkers.py) forms and breaks
-    // them between runs. Default false = the original engine rules.
-    bool linkRulesPython_;
-    // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, src at commit 1676eb89):
-    bool exactFaceCenterForces_;      // conf 'face_center_forces exact': exact face-centre derivative (off = original)
-    bool validateTopology_ = false;   // conf 'validate_topology on': check the mesh and every proposed swap
-    bool dumpVtk_ = true;             // conf 'dump topo ...': skip the VTK files (topology files only)
-    double reconnectOrigin_ = 0.;     // conf 'reconnect_origin': swap checks at origin + k dtr (restart-proof)
-    Random rng_;                      // one seeded noise stream per run (Random.h), saved in rng.output
-    long int reconnectSweeps_ = 0;    // number of swap checks, written to run_summary.txt
+    bool linksLoaded_;                     // links were read from links.input
+    std::vector<Node *> pendingFreeNodes_; // nodes whose saved polygon was not found
+    bool linkRulesPython_;                 // links are only read from links.input, never created
+    bool exactFaceCenterForces_;           // exact derivative of polygon centers
+    bool validateTopology_ = false;        // check the mesh and every proposed reconnection
+    bool dumpVtk_ = true;                  // write vtk files
+    double reconnectOrigin_ = 0.;          // reconnection times are origin + k dtr
+    Random rng_;                           // random number generator for the noise
+    long int reconnectSweeps_ = 0;         // number of reconnection checks
 
     Run();
     int     start();
@@ -123,7 +116,7 @@ class Run {
     int     updateNodesVelocity();
     int     updateNodesPosition(double step);
     int     initializeLinks();
-    int     loadLinks(std::string filename);  // CHANGED 2026-11: new, see Run.cpp
+    int     loadLinks(std::string filename);
     int     checkLinks();
     int     updateLinks();
     int     deleteVertex(Vertex *);

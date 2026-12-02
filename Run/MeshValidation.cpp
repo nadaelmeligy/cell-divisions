@@ -1,5 +1,27 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// Boundary-aware checks adapted from Tao Zhang's Rust TVM, src/model.rs at 1676eb89.
+/* ---------------------------------------------------------------------------------
+ * Copyright 2021-2023 Tao Zhang
+ *
+ * This file is part of TVM.
+ *
+ * TVM is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation,
+ * either version 3 of the License,
+ * or (at your option) any later version.
+ *
+ * TVM is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with TVM. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Author: Tao Zhang @ Shanghai Jiao Tong University, zhangtao.scholar@sjtu.edu.cn
+ * Coauthor: Jennifer Schwarz @ Syracuse University, jschwarz@physics.syr.edu
+ * ---------------------------------------------------------------------------------
+ */
+
 #include "MeshValidation.h"
 #include "Run.h"
 
@@ -26,7 +48,7 @@ struct EdgeUse {
     bool forward;
 };
 
-// The shell is connected, orientable and closed, including for boundary cells.
+// the cell surface is connected, orientable and closed, also for boundary cells
 std::vector<int> winding(const Cell& cell, const std::vector<Polygon>& faces,
                          size_t anchor, int anchorDirection) {
     std::map<EdgeKey, std::vector<EdgeUse>> uses;
@@ -107,7 +129,7 @@ std::vector<Vertex*> MeshValidation::faceLoop(const Polygon& face) {
     for (const auto& entry : adjacency)
         require(entry.second.size() == 2, "Face is not a closed loop", face.id_);
 
-    // Start from the same ordered edge as Polygon::updateVertices().
+    // start from the same edge as Polygon::updateVertices()
     Vertex* previous = face.edges_.back()->vertices_[0];
     Vertex* current = face.edges_.back()->vertices_[1];
     std::vector<Vertex*> loop = {previous};
@@ -175,7 +197,7 @@ void MeshValidation::topology(const Run& run) {
     std::set<std::pair<long, long>> pairs;
     for (const auto& entry : owners) {
         const auto& cells = entry.second;
-        // Open boundary faces belong to one material cell plus the implicit exterior.
+        // open boundary polygons belong to one cell and the exterior
         require(cells.size() == 1 || cells.size() == 2, "Face does not have one or two material owners",
                 entry.first->id_);
         if (cells.size() == 2)

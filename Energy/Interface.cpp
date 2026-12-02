@@ -173,9 +173,7 @@ int Interface::updatePolygonForces(Polygon *polygon) {
     for (int i = 0; i < polygon->edges_.size(); i++) {
         Edge* edge = polygon->edges_[i];
         double weight = edge->length_ / sum_l;
-        // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): with 'face_center_forces exact' the force on
-        // the face centre also gets the term from the edge lengths changing when a corner moves (the centre is
-        // the perimeter-weighted mean of edge midpoints). Off (default): the original 0.5*weight split only.
+        // exact derivative of the polygon center, which also depends on the edge lengths
         double correction[3], emptyCorrection[3];
         if (run_->exactFaceCenterForces_) {
             if (polygon->type_ != 0)

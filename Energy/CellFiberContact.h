@@ -1,16 +1,27 @@
-/* CHANGED 2026-11 (new file): contact force between ECM fibers and the organoid surface.
+/* ---------------------------------------------------------------------------------
+ * Copyright 2021-2023 Tao Zhang
  *
- * Why: in the original engine the fibers felt the cells only through the linker springs, so a
- * growing organoid could pass straight through every fiber it was not linked to. (Run.h refers to
- * a Contact module, but it is commented out and is not in the repository.)
+ * This file is part of TVM.
  *
- * Turned on by the conf line   contact k range [spacing]
- *   k       stiffness per unit fiber length (k = 0 or no conf line: contact is off)
- *   range   fiber "thickness": a fiber point closer than this to a cell face is pushed out
- *   spacing distance between test points along each fiber segment (default 0.5)
- * With contact off every contact force is exactly zero, so results are identical to the
- * original engine. See CellFiberContact.cpp for how the force is computed.
+ * TVM is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation,
+ * either version 3 of the License,
+ * or (at your option) any later version.
+ *
+ * TVM is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with TVM. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Author: Tao Zhang @ Shanghai Jiao Tong University, zhangtao.scholar@sjtu.edu.cn
+ * Coauthor: Jennifer Schwarz @ Syracuse University, jschwarz@physics.syr.edu
+ * ---------------------------------------------------------------------------------
  */
+
 #ifndef CELLFIBERCONTACT_H_INCLUDED
 #define CELLFIBERCONTACT_H_INCLUDED
 
@@ -25,11 +36,7 @@ public:
     double maxDepth_; // points more than this far inside the organoid are ignored (fixed at 1.0)
     double energy_;   // contact energy of the last step: sum of 1/2 (k ds) overlap^2
     long int nContacts_;
-    // CHANGED 2026-11-25 (speed): the nearest-triangle search and the inside/outside ray test use
-    // grids, so each fiber point looks only at nearby triangles instead of all of them (the same
-    // forces, bit for bit: see CellFiberContact.cpp). true = the original search over every
-    // triangle (conf line 'contact_search brute'), kept for checks.
-    bool bruteSearch_;
+    bool bruteSearch_;  // search every triangle instead of using grids
 
     explicit CellFiberContact(Run *);
     int updateForces();

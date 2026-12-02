@@ -50,8 +50,6 @@ Run::Run() {
     kB_ = 1.0;
 //    temperature_ = 1.0e-5;
     NCell_ = 512;
-    // CHANGED 2026-11: start-up values of the new switches (see Run.h): no linkers loaded
-    // from a file yet, and the engine's own linker rules (as in the original code).
     linksLoaded_ = false;
     linkRulesPython_ = false;
     exactFaceCenterForces_ = false;
@@ -63,15 +61,12 @@ int Run::start() {
     simulation_time_ = t_start_;
     long int simulation_time_counter = 0;
     double t_roundError = 0.01*dt_;
-    // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): exact restarts.
-    // - Swap checks run at reconnect_origin + k dtr (dtr from conf, default 10 dt), so a run cut into pieces
-    //   checks at the same times as one long run. Old: count_reconnect_ = 0, i.e. a check right after the
-    //   first step of every engine start, then every dtr from there.
-    // - rng.input (written as rng.output by the previous run) continues its noise stream and next IDs.
+    // reconnection checks at reconnect_origin + k dtr, so restarts check at the same times
     const double timeTolerance = min(t_roundError, 32. * numeric_limits<double>::epsilon() *
                                      max(1., max(abs(t_start_), abs(t_end_))));
     const double sinceOrigin = t_start_ - reconnectOrigin_;
     count_reconnect_ = static_cast<long>(floor((sinceOrigin + timeTolerance) / dtr_)) + 1;
+    // continue the random numbers and IDs of the previous run
     ifstream rngInput("rng.input");
     if (rngInput) {
         if (!rng_.load(rngInput)) throw runtime_error("Invalid rng.input checkpoint");
@@ -106,9 +101,7 @@ int Run::start() {
     printf("Link_str ");
     printf("Energy      \n");
 
-    // CHANGED 2026-11: two start-up warnings for the new settings (they change nothing).
-    // (1) Linkers are created only when a time step lands on the link start time. Warn if no
-    //     step ever will, so a run silently without linkers is not mistaken for a working one.
+    // warn if no time step lands on the link start time
     double tLinkStart = fiberLink_->linkStartTime_;
     double stepsToLink = (tLinkStart - t_start_) / dt_;
     if (!linkRulesPython_ && !linksLoaded_ && tLinkStart <= t_end_ + t_roundError &&
@@ -116,32 +109,28 @@ int Run::start() {
         printf("WARNING: link start time %g is not on a time step of this run (start %g, dt %g): no linkers will be created\n",
                tLinkStart, t_start_, dt_);
     }
-    // (2) Contact: a fiber node in contact feels a spring of about k * (fiber segment length);
-    //     explicit time stepping overshoots once mu * k * l0 * dt goes above about 1.
+    // stability of the contact force with explicit time steps
     if (cellFiberContact_->k_ > 0.) {
         double stability = mu_ * cellFiberContact_->k_ * fiberElasticity_->l0_ * dt_;
         printf("contact stability number mu*k*l0*dt = %.3f%s\n", stability,
                stability > 1. ? "  WARNING: above 1, lower k or dt" : " (fine, below 1)");
     }
 
-    // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): the last frame is the one at exactly t_end; the loop
-    // stops there. Old: while (simulation_time_ < t_end_ + t_roundError), which took one more step after the
-    // last dump (that step was never saved).
+    // the last frame is at exactly t_end
     while (true) {
         const bool finalFrame = simulation_time_ >= t_end_;
         // update geometry information
         updateGeoinfo();
         // update volumeForces
         volume_->updateForces();
-        if (validateTopology_) MeshValidation::positiveVolumes(*this);  // CHANGED 2026-11-24: optional mesh check
+        if (validateTopology_) MeshValidation::positiveVolumes(*this);
         // update interfaceForces
         interface_->updateForces();
         // update fiberForces
         fiberElasticity_->updateForces();
         // update linkForces
         fiberLink_->updateForces();
-        // CHANGED 2026-11: new cell-fiber contact force (Energy/CellFiberContact.cpp). Without a
-        // 'contact' line in conf it only sets every contact force to zero.
+        // update contactForces between cells and fibers
         cellFiberContact_->updateForces();
 //        // update contactForces
 //        contact_->updateForces();
@@ -150,11 +139,7 @@ int Run::start() {
         updateVerticesVelocity();
         updateNodesVelocity();
 
-        // CHANGED 2026-11: linkers used to be created only when the clock read exactly 500
-        // (typed in here), so a run that started after 500, which is every restart, never had any.
-        // Now the time comes from conf (link line, 7th number, default 500), and nothing is created
-        // if the linkers were loaded from links.input or if Python decides them ('linkrules python').
-        // Old: if (simulation_time_ > 500. - t_roundError && simulation_time_ < 500. + t_roundError) {
+        // create links at the link start time
         double tLink = fiberLink_->linkStartTime_;
         if (!linkRulesPython_ && !linksLoaded_ && simulation_time_ > tLink - t_roundError && simulation_time_ < tLink + t_roundError) {
             initializeLinks();
@@ -193,7 +178,7 @@ int Run::start() {
                 dumpCellShapeIndex();
                 dumpCellVolume();
 //                dumpReconnection();
-                if (dumpVtk_) dumpConfigurationVtk();  // CHANGED 2026-11-24: 'dump topo' skips the VTK files
+                if (dumpVtk_) dumpConfigurationVtk();
                 dumpLinkInfo();
                 dumpSpheroidShape();
                 // dumpVertexForce();
@@ -208,17 +193,12 @@ int Run::start() {
         // decrease the rest length of link spring from 2.0 to 0.2 in time interval 5000, every 200 time intervals.
         if (simulation_time_ > fiberLink_->shrinkStartTime_ - t_roundError  && fiberLink_->l0_ > fiberLink_->l1_) {
             if ((simulation_time_ - fiberLink_->shrinkStartTime_ + t_roundError ) > simulation_time_counter * 10.){
-                // CHANGED 2026-11-19: never below the floor l1 (0.3 > 0.2 used to give 0.1).
-                // Old: fiberLink_->l0_ = fiberLink_->l0_ - fiberLink_->shrinkSpeed_;
                 fiberLink_->l0_ = max(fiberLink_->l1_, fiberLink_->l0_ - fiberLink_->shrinkSpeed_);
                 simulation_time_counter = simulation_time_counter + 1;
             }
         }
 
-        // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): Euler step and swap check. The step ends exactly on
-        // t_end or on the next swap-check time. Old: updateVerticesPosition(); updateNodesPosition(); then the
-        // swap check, then simulation_time_ += dt_ (see the old loop condition above).
-        // The endpoint is a real frame. Reconnect after advancing to its labeled time.
+        // Euler dynamics, the step ends on t_end or on the next reconnection time
         const double nominalTime = t_start_ + (stepIndex + 1) * dt_;
         double nextTime = min(nominalTime, t_end_);
         if (reconnection_->Lth_ > 0.) {
@@ -233,6 +213,7 @@ int Run::start() {
         updateVerticesPosition(step);
         updateNodesPosition(step);
         simulation_time_ = nextTime;
+        // reconnect
         if (simulation_time_ - reconnectOrigin_ + timeTolerance >= count_reconnect_ * dtr_) {
             if (reconnection_->Lth_ > 0.) {
                 reconnection_->start();
@@ -249,8 +230,7 @@ int Run::start() {
 //        printf("%f\n", cells_[i]->volume_);
 //    }
 
-    // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): save the noise stream and next IDs for the next run
-    // (rng.output -> rng.input), and a short summary (swap checks, accepted and rejected swaps).
+    // save the random numbers and next IDs for the next run, and a short summary
     ofstream rngOutput("rng.output");
     if (!rng_.save(rngOutput)) throw runtime_error("Could not write rng.output");
     rngOutput << "next_ids " << count_vertices_ << ' ' << count_edges_ << ' ' << count_polygons_ << '\n';
@@ -271,8 +251,6 @@ int Run::start() {
 int     Run::updateVerticesVelocity() {
     for (auto vertex : vertices_) {
         for (int m = 0; m < 3; m++) {
-            // CHANGED 2026-11: add the contact force (exactly zero when contact is off).
-            // Old: vertex->velocity_[m] = mu_ * (vertex->volumeForce_[m] + vertex->interfaceForce_[m] + vertex->linkForce_[m]);
             vertex->velocity_[m] = mu_ * (vertex->volumeForce_[m] + vertex->interfaceForce_[m] + vertex->linkForce_[m] + vertex->contactForce_[m]);
         }
     }
@@ -303,10 +281,7 @@ int     Run::updateVerticesVelocity() {
     return 0;
 }
 
-// CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): one seeded noise stream (rng_, Random.h) instead of a
-// generator re-seeded from std::random_device at every step, and the step length is passed in (it is dt
-// except for a shorter last step onto t_end or a swap-check time). Same update otherwise: real-cell vertices
-// move by velocity*step + noise (no noise for pulled vertices); medium vertices by at most 0.1 per step.
+// cell vertices move by velocity*step + noise, medium vertices by at most 0.1 per step
 int Run::updateVerticesPosition(double step) {
     const double mediumStep = dte_ * (step / dt_);
     const double noise = sqrt(2. * mu_ * kB_ * temperature_ * step);
@@ -317,9 +292,6 @@ int Run::updateVerticesPosition(double step) {
                 vertex->position_[m] = vertex->position_[m] + vertex->velocity_[m] * step +
                     (noise && !vertex->pull_ ? noise * rng_.normal() : 0.);
             } else {
-                // CHANGED 2026-11-24: the original arithmetic, so a full step is bit-identical to the original
-                // (cap the velocity, then multiply). The first port capped the displacement at exactly 0.1,
-                // which can differ from (0.1/dte)*dte in the last digit, enough to change chaotic medium motion.
                 double velocity = vertex->velocity_[m];
                 if (velocity * mediumStep > 0.1) velocity = 0.1 / mediumStep;
                 if (velocity * mediumStep < -0.1) velocity = -0.1 / mediumStep;
@@ -374,7 +346,7 @@ int     Run::initializeLinks() {
     if (boundaryNodes_.size() < fiberLink_->N_) {
         fiberLink_->N_ = boundaryNodes_.size();
     }
-    std::shuffle(boundaryNodes_.begin(), boundaryNodes_.end(), rng_.engine());  // CHANGED 2026-11-24: same seeded stream
+    std::shuffle(boundaryNodes_.begin(), boundaryNodes_.end(), rng_.engine());
 
     // set pairs of polygon and node
     int countNode = 0;
@@ -439,17 +411,8 @@ int     Run::initializeLinks() {
     return 0;
 }
 
-// CHANGED 2026-11 (new function): rebuild the cell-ECM linkers of a previous run.
-// Why: the engine writes its linkers to NNNNNNN.linkInfo.txt at every dump ("PolygonID NodeID",
-// one line per linker) but never read them back, and it creates linkers only once, at the link
-// start time. So every restart after that time ran with zero linkers. To restart with them, copy
-// the last linkInfo file of the previous run to links.input in the new run folder (run_growth.py
-// does this). If links.input does not exist, nothing is loaded and the run is the original one.
-// Which lines are accepted: the face must exist, be on the organoid surface (type 2) and not be
-// linked already, and each ECM node is used once. With the engine's rules ('linkrules engine',
-// the default) a cell may also hold only one linker; a rejected line's node is re-attached to the
-// best free surface face at the first checkLinks() (same rule as a linker whose face vanished).
-// With 'linkrules python' several linkers per cell are allowed and a rejected line is dropped.
+// read links of a previous run ("PolygonID NodeID" per line, as in linkInfo.txt),
+// nodes whose polygon is not found are re-attached at the first checkLinks()
 int     Run::loadLinks(std::string filename) {
     ifstream in(filename.c_str());
     if (!in.is_open()) {
@@ -479,14 +442,11 @@ int     Run::loadLinks(std::string filename) {
         if (!(iss >> polygonID >> nodeID)) {
             continue;  // header line ("PolygonID NodeID") or blank line
         }
-        // CHANGED 2026-11-24: optional 3rd column = a passive linker's saved rest length
+        // optional 3rd column: saved rest length
         double savedRest = -1.;
         if (!(iss >> savedRest) || !(savedRest > 0.)) savedRest = -1.;
         auto nodeIt = nodeByID.find(nodeID);
-        // CHANGED 2026-11-24 (Matrigel-like mesh): under the Python link rules a node may appear on several
-        // lines; linkers.py enforces how many (link_node_capacity, default 1, so collagen runs are unchanged).
-        // The forces of several linkers on one node add up in FiberLink::updateForces. Old line:
-        //     if (nodeIt == nodeByID.end() || nodeUsed[nodeID]) {
+        // with linkRulesPython_ a node may have several links
         if (nodeIt == nodeByID.end() || (nodeUsed[nodeID] && !linkRulesPython_)) {
             nSkipped++;  // unknown ECM node, or a node that is already on another line
             continue;
@@ -495,7 +455,7 @@ int     Run::loadLinks(std::string filename) {
         Node * node = nodeIt->second;
         auto polygonIt = polygonByID.find(polygonID);
         bool ok = (polygonIt != polygonByID.end()) && polygonIt->second->type_ == 2 && !polygonIt->second->link_;
-        if (ok && !linkRulesPython_) {  // engine rules: one linker per cell
+        if (ok && !linkRulesPython_) {  // one link per cell
             for (auto cell : polygonIt->second->cells_) {
                 if (cell->type_ > 0 && cell->link_) {
                     ok = false;
@@ -506,7 +466,6 @@ int     Run::loadLinks(std::string filename) {
         if (ok) {
             Polygon * polygon = polygonIt->second;
             Link * link = new Link(this, polygon, node);
-            // CHANGED 2026-11-24: passive linkers keep their saved rest length; a new one gets its length now
             if (fiberLink_->restAtAttach_)
                 link->restLength_ = savedRest > 0. ? savedRest : fiberLink_->linkLength(link);
             links_.push_back(link);
@@ -518,8 +477,7 @@ int     Run::loadLinks(std::string filename) {
             }
             nRestored++;
         } else if (!linkRulesPython_) {
-            // face missing (e.g. its cell divided in Python), not on the surface, already linked,
-            // or its cell already has a linker: re-attach this node at the first checkLinks()
+            // polygon missing, not on the surface, or already linked: re-attach this node later
             pendingFreeNodes_.push_back(node);
             nFree++;
         } else {
@@ -540,19 +498,13 @@ int     Run::checkLinks() {
     std::vector<Link *> tmpLinks = links_;
     links_.clear();
     std::vector<Node *> freeNodes;
-    // CHANGED 2026-11: ECM nodes that loadLinks() could not put back on their saved face are
-    // re-attached below, by the same rule the original code uses for a linker whose face vanished.
+    // nodes from loadLinks() that still need a polygon
     for (auto node : pendingFreeNodes_) {
         freeNodes.push_back(node);
     }
     pendingFreeNodes_.clear();
 
-    // CHANGED 2026-11: with 'linkrules python' Python decides the linkers between runs
-    // (linkers.py). Here a linker is only removed when a neighbour swap deleted its face
-    // (deletePolygon sets id_ = -1); nothing is re-attached. The original rule below would also
-    // remove every linker whose face is badly shaped for a moment (an edge shorter than 0.02 just
-    // before a swap, area < 0.1, ...), which in tests removed 25-45% of the linkers per time
-    // unit, several times Python's own turnover.
+    // with linkRulesPython_ only remove links whose polygon was deleted
     if (linkRulesPython_) {
         for (auto link : tmpLinks) {
             if (link->polygon_->id_ >= 0) {
@@ -967,9 +919,7 @@ Edge *  Run::addEdge(Vertex * v0, Vertex * v1) {
     return edge;
 }
 
-// CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): output file names. Whole times give the usual 7-digit
-// name (0000080); other times get their full value, so two dumps within one time unit no longer overwrite
-// each other. Old: setw(7) << floor(simulation_time_ + 0.01 dt).
+// output file name: 7 digits for whole times, the full value otherwise
 string Run::dumpTag() const {
     ostringstream tag;
     const double integerTime = round(simulation_time_);
@@ -1296,8 +1246,7 @@ int     Run::dumpLinkInfo(){
         cout << "Error opening output file " << Linkfilename.str().c_str() << endl;
         exit(1);
     }
-    // CHANGED 2026-11-24: with passive linkers ('link_rest attach') a 3rd column saves each linker's rest
-    // length, so the next run keeps it (loadLinks). Otherwise the file is as before.
+    // save rest lengths of passive links
     const bool saveRest = fiberLink_->restAtAttach_;
     Linkout << left << setw(12) <<"PolygonID";
     Linkout << left << setw(12) <<"NodeID";
@@ -1469,7 +1418,7 @@ int     Run::dumpVertexForce() {
 
 int     Run::dumpTopo() {
     stringstream filename;
-    // filename << dumpTag() << ".topo.txt";
+    // filename << setw(7) << setfill('0') << (long int)(floor(simulation_time_+0.01*dt_)) << ".topo.txt";
     filename << dumpTag() << ".sample.topo";
     ofstream out(filename.str().c_str(), std::ios_base::app);
     if (!out.is_open()) {
@@ -1477,9 +1426,7 @@ int     Run::dumpTopo() {
         exit(1);
     }
     out << "time ";
-    // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, commit 1676eb89): full precision (17 digits) in the restart files
-    // sample.topo and ECM.topo, so a run continued from them starts from exactly the same positions.
-    // Old: setprecision(5), i.e. 6 digits, which nudged every position at every 1-unit restart.
+    // full precision, so a restart starts from the same positions
     out << setprecision(numeric_limits<double>::max_digits10) << left << setw(12) << simulation_time_;
     out << " box";
     out << " " << left << setw(12) << box_->size_[0];
@@ -1550,7 +1497,7 @@ int     Run::dumpECM()  {
         exit(1);
     }
     // out << "time ";
-    // out << setprecision(numeric_limits<double>::max_digits10) << left << setw(12) << simulation_time_;
+    // out << left << setw(12) << simulation_time_;
     // out << " box";
     // out << " " << left << setw(12) << box_->size_[0];
     // out << " " << left << setw(12) << box_->size_[1];

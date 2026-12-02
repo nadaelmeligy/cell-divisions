@@ -1,35 +1,27 @@
-/* CHANGED 2026-11 (new file): contact force between ECM fibers and the organoid surface.
- * (Why it exists and how it is switched on: see CellFiberContact.h.)
+/* ---------------------------------------------------------------------------------
+ * Copyright 2021-2023 Tao Zhang
  *
- * Every time step:
- * 1. The organoid surface is every face between a real cell and the surrounding medium
- *    (polygon type 2). Each face is split into fan triangles (face centre + two neighbouring
- *    corners), the same triangles the engine uses for cell volume and area. Each triangle gets
- *    an outward unit normal, oriented with the owning cell's polygonDirections_ (as in
- *    Volume::updatePolygonForces).
- * 2. Every fiber segment near the organoid is sampled every `spacing` along its length.
- * 3. For each test point x: find the nearest point q on the surface (distance d), then decide
- *    whether x is outside or inside the organoid:
- *    - q inside a triangle: x is outside if (x - q) . n >= 0, with n that triangle's normal (exact).
- *    - q on an edge or a corner: count how often three fixed rays from x cross the surface; an odd
- *      count means inside (majority of the three rays). Edge and corner normals are not used,
- *      because in a vertex model two organoid faces can meet at a single corner with medium cells
- *      in between, and there the usual corner normal (Baerentzen & Aanaes 2005) gives the wrong side;
- *      in tests that turned far-outside fiber points into "inside" ones and blew the run up.
- * 4. Outside and d < range:  push x away from q with F = k ds (range - d).
- *    Inside and d < maxDepth: push x out towards q with F = k ds (range + d).
- *    ds = segment length / number of test points, so k is a stiffness per unit fiber length and
- *    the total force does not depend on `spacing`.
- * 5. The force on x is shared by the segment's two nodes (weights 1-w and w). The opposite force
- *    goes to the face through the weights of q: to the two triangle corners, and the face centre's
- *    share spread equally over all the face's corners. Total force (momentum) is conserved.
+ * This file is part of TVM.
  *
- * CHANGED 2026-11-25 (speed): step 3 used to look at every surface triangle for every test point
- * (and three rays against every triangle). It now uses grids: Grid3 (triangles by face centre) for
- * the nearest point, Grid2 (triangle shadows along each ray) for the ray test. They return the same
- * triangles, so the forces are the same to the last bit; 'contact_search brute' in conf runs the
- * original loops (checked: experiments/speed/check_contact_grid.py).
+ * TVM is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation,
+ * either version 3 of the License,
+ * or (at your option) any later version.
+ *
+ * TVM is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with TVM. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Author: Tao Zhang @ Shanghai Jiao Tong University, zhangtao.scholar@sjtu.edu.cn
+ * Coauthor: Jennifer Schwarz @ Syracuse University, jschwarz@physics.syr.edu
+ * ---------------------------------------------------------------------------------
  */
+
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -45,7 +37,7 @@ using namespace std;
 
 namespace {
 struct Tri {
-    double c[3], a[3], b[3];   // face centre and two neighbouring corners
+    double c[3], a[3], b[3];   // polygon center and two neighboring vertices
     double n[3];               // outward unit normal of this triangle
     double reach2;             // squared search radius around c
     Polygon * polygon;
@@ -110,13 +102,11 @@ void closestOnTriangle(const double * x, const double * p0, const double * p1, c
     for (int m = 0; m < 3; m++) q[m] = w[0]*p0[m] + w[1]*p1[m] + w[2]*p2[m];
 }
 
-// CHANGED 2026-11-25 (speed): the three fixed ray directions of the inside/outside test, moved here
-// from updateForces (same numbers) so that the ray grids below can use them as well.
+// ray directions of the inside/outside test
 const double kRays[3][3] = {{0.2673, 0.5345, 0.8018}, {-0.8018, 0.2673, 0.5345}, {0.5345, -0.8018, 0.2673}};
 
-// CHANGED 2026-11-25 (speed): uniform grids of triangle indices (compressed rows: cell k holds
-// idx[off[k] .. off[k+1]), filled in increasing triangle order).
-// Grid3: each triangle in the cell of its face centre c, for the nearest-triangle search.
+// uniform grids of triangle indices, cell k holds idx[off[k] .. off[k+1])
+// Grid3: each triangle in the cell of its polygon center, for the nearest-triangle search
 struct Grid3 {
     double lo[3], h;
     int n[3];
@@ -126,9 +116,8 @@ struct Grid3 {
         return i < 0 ? 0 : (i >= n[m] ? n[m] - 1 : i);
     }
 };
-// Grid2: for one ray direction d, each triangle in every cell that its shadow (its projection on
-// the plane perpendicular to d, as a padded box) covers. A ray from x can only cross triangles
-// whose shadow contains the shadow of x, and those are all in x's cell.
+// Grid2: for one ray direction d, each triangle in every cell covered by its projection on the
+// plane perpendicular to d, so a ray from x only meets triangles in the cell of x
 struct Grid2 {
     double e1[3], e2[3], lo[2], h;
     int n[2];
@@ -207,9 +196,12 @@ CellFiberContact::CellFiberContact(Run * run) {
     maxDepth_ = 1.0;
     energy_ = 0.;
     nContacts_ = 0;
-    bruteSearch_ = false;   // CHANGED 2026-11-25 (speed): grids by default; true = original search
+    bruteSearch_ = false;
 }
 
+// push fiber points out of the organoid surface (polygons of type 2): a point outside within
+// range_ of the surface, or inside within maxDepth_, gets F = k ds overlap, shared by the two
+// fiber nodes, and the opposite force goes to the polygon vertices
 int CellFiberContact::updateForces() {
     for (auto v : run_->vertices_) for (int m = 0; m < 3; m++) v->contactForce_[m] = 0.;
     for (auto n : run_->nodes_) for (int m = 0; m < 3; m++) n->contactForce_[m] = 0.;
@@ -247,7 +239,7 @@ int CellFiberContact::updateForces() {
             }
             t.n[0] = u[1]*w[2] - u[2]*w[1]; t.n[1] = u[2]*w[0] - u[0]*w[2]; t.n[2] = u[0]*w[1] - u[1]*w[0];
             double ln = sqrt(dot3(t.n, t.n));
-            if (ln < 1e-14) continue;  // degenerate sliver: covered by its neighbours
+            if (ln < 1e-14) continue;  // degenerate sliver: covered by its neighbors
             for (int m = 0; m < 3; m++) t.n[m] = (outward ? 1. : -1.) * t.n[m] / ln;
             t.reach2 = (reach + margin) * (reach + margin);
             tris.push_back(t);
@@ -255,12 +247,7 @@ int CellFiberContact::updateForces() {
     }
     if (tris.empty()) return 0;
 
-    // CHANGED 2026-11-25 (speed): grids for the two searches in step 3 (not built with
-    // 'contact_search brute'). The searches used to visit every surface triangle for every fiber
-    // test point, about two thirds of the engine's time once the organoid has ~1,000 cells.
-    // A triangle passes the reach test below only if its face centre is within searchR of x, so
-    // the nearest-triangle search needs only the grid cells around x; the ray test needs only the
-    // triangles whose shadow covers x (Grid2). Same triangles, same arithmetic: same forces.
+    // grids for the nearest-triangle search and the ray test
     Grid3 g3;
     Grid2 g2[3];
     double searchR = 0.;
@@ -308,7 +295,7 @@ int CellFiberContact::updateForces() {
                 // 3. nearest surface point q
                 double best = 1e30, bq[3], bw[3];
                 const Tri * bt = NULL;
-                if (bruteSearch_) {   // the original search: every triangle
+                if (bruteSearch_) {   // every triangle
                     for (const auto & t : tris) {
                         double r[3]; for (int m = 0; m < 3; m++) r[m] = x[m] - t.c[m];
                         if (dot3(r, r) > t.reach2) continue;
@@ -322,9 +309,7 @@ int CellFiberContact::updateForces() {
                         }
                     }
                 } else {
-                    // CHANGED 2026-11-25 (speed): only the grid cells within searchR of x. The cells are
-                    // visited in another order than the triangle list, so on an exact tie the lowest
-                    // triangle index wins, which is the triangle the original loop keeps ('<' above).
+                    // grid cells within searchR of x, on a tie the lowest triangle index wins
                     long bi = -1;
                     int c0[3], c1[3];
                     bool none = false;
@@ -369,12 +354,6 @@ int CellFiberContact::updateForces() {
                 if (interior) {
                     outside = dot3(dx, bt->n) >= 0.;
                 } else {
-                    // CHANGED 2026-11-25 (speed): the ray directions are kRays (same numbers), and the
-                    // crossings are counted over the triangles whose shadow covers x (countCrossings); a
-                    // count does not depend on the order. Old:
-                    //   static const double rays[3][3] = {{0.2673, 0.5345, 0.8018}, {-0.8018, 0.2673, 0.5345},
-                    //                                     {0.5345, -0.8018, 0.2673}};
-                    //   ... for (const auto & t : tris) crossings += rayCrosses(x, rays[r], t.c, t.a, t.b);
                     int insideVotes = 0;
                     for (int r = 0; r < 3; r++) {
                         int crossings = 0;
@@ -401,7 +380,7 @@ int CellFiberContact::updateForces() {
                 energy_ += 0.5 * stiffness * overlap * overlap;
                 nContacts_++;
 
-                // 5. force on the fiber nodes, equal and opposite force on the face
+                // 5. force on the fiber nodes, equal and opposite force on the polygon
                 double nCorners = (double)bt->polygon->vertices_.size();
                 for (int m = 0; m < 3; m++) {
                     double F = Fabs * dir[m];

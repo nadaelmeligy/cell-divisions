@@ -1,9 +1,29 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
-// CHANGED 2026-11-24 (new file, adapted from Tao Zhang's Rust TVM model.rs at commit 1676eb89):
-// mesh checks used only with 'validate_topology on': every face one closed loop, every cell a closed shell,
-// positive cell volumes, and (periodic boxes) cell volumes adding up to the box volume.
-#ifndef TVM_MESH_VALIDATION_H
-#define TVM_MESH_VALIDATION_H
+/* ---------------------------------------------------------------------------------
+ * Copyright 2021-2023 Tao Zhang
+ *
+ * This file is part of TVM.
+ *
+ * TVM is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as
+ * published by the Free Software Foundation,
+ * either version 3 of the License,
+ * or (at your option) any later version.
+ *
+ * TVM is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty
+ * of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with TVM. If not, see <https://www.gnu.org/licenses/>.
+ *
+ * Author: Tao Zhang @ Shanghai Jiao Tong University, zhangtao.scholar@sjtu.edu.cn
+ * Coauthor: Jennifer Schwarz @ Syracuse University, jschwarz@physics.syr.edu
+ * ---------------------------------------------------------------------------------
+ */
+
+#ifndef MESHVALIDATION_H_INCLUDED
+#define MESHVALIDATION_H_INCLUDED
 
 #include <unordered_map>
 #include <vector>
@@ -14,6 +34,7 @@ class Polygon;
 class Run;
 class Vertex;
 
+// mesh checks used with validate_topology: closed polygons, closed cells, positive volumes
 namespace MeshValidation {
 struct CellGeometry {
     std::unordered_map<long, bool> directions;

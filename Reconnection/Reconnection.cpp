@@ -39,12 +39,8 @@
 #include <set>
 #include <stdexcept>
 
-// CHANGED 2026-11-24 (Tao Zhang's Rust TVM, src at commit 1676eb89): a proposed neighbour swap is made reversible. With
-// 'validate_topology on' the edited cells are checked (closed shells, positive volumes, volume kept) before
-// the old mesh is deleted; a failing swap is undone and counted as rejected. Off (default): no change.
+// a proposed reconnection that is undone unless the edited cells pass the mesh checks
 namespace {
-// Preserve the existing local rewrites, but make the proposed edits reversible
-// until all affected cells pass the checks used for Tao's Rust proposals.
 class ProposedSwap {
 public:
     ProposedSwap(Run& run, std::vector<Cell*> cells, std::vector<Polygon*> faces)
@@ -224,7 +220,7 @@ int     Reconnection::start() {
     run_->updateVertexCells();
     run_->updateEdgeCells();
     if (run_->validateTopology_) {
-        // Accepted proposals already set the affected face loops and cell winding.
+        // accepted proposals already set the polygon vertices and cell directions
         run_->updatePolygonCells();
         run_->volume_->updateExteriorDirections();
     } else {
@@ -801,9 +797,7 @@ int Reconnection::H_I(Polygon * polygon) {
 
     const auto topDirection = c123->polygonDirections_.find(polygon->id_);
     const auto bottomDirection = c456->polygonDirections_.find(polygon->id_);
-    // CHANGED 2026-11-24: these two checks used to run further down, after the mesh had been edited,
-    // and stop the whole simulation (exit). With 'validate_topology on' the swap is now skipped instead
-    // (nothing has been edited yet). Without it the original behaviour is kept: same message, exit.
+    // check polygon 789 before the mesh is edited, skip the reconnection if validating
     if (topDirection == c123->polygonDirections_.end() ||
         bottomDirection == c456->polygonDirections_.end() ||
         topDirection->second == bottomDirection->second) {

@@ -46,21 +46,15 @@ int     LoadConf(string filename, Run *);
 
 #ifndef TVM_NO_MAIN
 int main(int argc, char *argv[]) {
-    // CHANGED 2026-11-24 (Tao Zhang's Rust TVM, src at commit 1676eb89), extended: 'tvm --runtime-features' prints
-    // which conf options this binary has, so run_growth.py can refuse to run an older binary silently.
+    // print the version of the conf options this binary accepts
     if (argc > 1 && string(argv[1]) == "--runtime-features") {
-        // CHANGED 2026-11-24 (Matrigel-like mesh): v3 = also keeps several linkers on one ECM node under the
-        // Python link rules (Run::loadLinks), needed for run_growth.py --link-node-capacity > 1. Old line:
-        //     cout << "tvm-runtime-v2\n";  // CHANGED 2026-11-24: v2 = also accepts link_rest
         cout << "tvm-runtime-v3\n";
         return 0;
     }
     string spheroid_filename = "sample.topo";
     string ECM_filename = "ECM.topo";
     string cellParameters_filename = "cellParameters.input";
-    // CHANGED 2026-11: file with the linkers to restart with (see Run::loadLinks). The engine
-    // writes its linkers to NNNNNNN.linkInfo.txt; copy the last one to links.input to restart
-    // with them. An optional 4th command-line argument gives a different file name.
+    // links of a previous run, optional 4th argument
     string links_filename = "links.input";
     if (argc > 1 && argc < 4) {
         cerr << "Usage: tvm [sample.topo ECM.topo cellParameters.input [links.input]]\n";
@@ -75,12 +69,10 @@ int main(int argc, char *argv[]) {
         links_filename = argv[4];
     }
     Run * run = new Run();
-    // CHANGED 2026-11-24: optional 4th argument = the links file (default links.input); errors are
-    // reported and give exit code 1 instead of a crash.
     try {
         InitializeAll(spheroid_filename,ECM_filename,cellParameters_filename, run);
         run->updatePolygonVertices();
-        // Restore any linkers saved by the previous segment.
+        // read links saved by the previous run
         run->loadLinks(links_filename);
         return run->start();
     } catch (const std::exception& error) {
@@ -263,7 +255,6 @@ int InitializeAll(string spheroid_filename,string ECM_filename, string cellParam
 
     // load initial ECM configuration
     ifstream ECMtopofile(ECM_filename);
-    // CHANGED 2026-11-24: bug fix, this checked the cell file (topofile) instead of the ECM file.
     if (!ECMtopofile.is_open()) {
         cout << "Error opening ECM topo file" << endl;
         exit(1);
@@ -341,7 +332,7 @@ int InitializeAll(string spheroid_filename,string ECM_filename, string cellParam
     run->fiberElasticity_ = new FiberElasticity(run);
     // initialize fiberLink object
     run->fiberLink_ = new FiberLink(run);
-    // CHANGED 2026-11: create the new cell-fiber contact force (off unless conf has a 'contact' line)
+    // initialize cellFiberContact object
     run->cellFiberContact_ = new CellFiberContact(run);
 //    // initialize contact object
 //    run->contact_ = new Contact(run);
@@ -526,8 +517,7 @@ int LoadConf(string filename, Run * run) {
             time_written = 1;
             cout << "time: " << run->t_start_ << " ~ " << run->t_end_ << " ~ " << run->dt_ << endl;
         }
-        // CHANGED 2026-11-24 (Tao Zhang's Rust TVM): 'dtr T' = time between swap checks, independent of dt
-        // (default 10 dt, as before); 'reconnect_origin T' = the time the checks count from (default t_start).
+        // time between reconnection checks, and the time they count from
         else if ((tokens[0] == "dtr" || tokens[0] == "reconnect_origin") && tokens.size() == 2) {
             char* tail;
             double value = strtod(tokens[1].c_str(), &tail);
@@ -543,7 +533,7 @@ int LoadConf(string filename, Run * run) {
                 hasReconnectOrigin = true;
             }
         }
-        // CHANGED 2026-11-24 (Tao Zhang's Rust TVM): 'seed N' = seed of the run's noise stream.
+        // seed of the random number generator
         else if (tokens[0] == "seed" && tokens.size() == 2) {
             if (tokens[1].find_first_not_of("0123456789") != string::npos) {
                 cerr << "conf file error: seed must be an unsigned 64-bit integer" << endl;
@@ -566,7 +556,7 @@ int LoadConf(string filename, Run * run) {
                 cerr << endl;
                 exit(1);
             }
-            // CHANGED 2026-11-24: 'dump topo P' writes the topology files only (no VTK); 'dump vtk P' as before.
+            // 'dump topo' writes no vtk files
             if (tokens[1] == "vtk" || tokens[1] == "topo") {
                 run->dumpVtk_ = tokens[1] == "vtk";
                 run->dump_period_ = atof(tokens[2].c_str());
@@ -663,9 +653,7 @@ int LoadConf(string filename, Run * run) {
             cout << "Average real cell kv: " << avg_kv << endl;
         }
         else if (tokens[0] == "fiber") {
-            // CHANGED 2026-11: an optional 4th number picks the bending energy (FiberElasticity.h):
-            //     fiber ks l0 kb [bendForm]     0 = original (default), 1 = worm-like chain
-            // Old: if (tokens.size() != 4) {
+            // fiber ks l0 kb [bendForm]
             if (tokens.size() == 5) {
                 run->fiberElasticity_->bendForm_ = atoi(tokens[4].c_str());
             }
@@ -682,17 +670,11 @@ int LoadConf(string filename, Run * run) {
             run->fiberElasticity_->l0_ = atof(tokens[2].c_str());
             run->fiberElasticity_->kb_ = atof(tokens[3].c_str());
             fiber_written = 1;
-            // CHANGED 2026-11: also prints the bending energy form.
-            // Old: cout << "fiber ks: " << ... << " kb: " << run->fiberElasticity_->kb_ << endl;
             cout << "fiber ks: " << run->fiberElasticity_->ks_ << " l0: " << run->fiberElasticity_->l0_ << " kb: " << run->fiberElasticity_->kb_
                  << " bend: " << (run->fiberElasticity_->bendForm_ == 1 ? "worm-like chain kb (1 + cos)" : "original 0.5 kb (1 + cos)^2") << endl;
         }
         else if (tokens[0] == "link") {
-            // CHANGED 2026-11: the link line may now have a 7th number, the time at which the
-            // linkers are created (it used to be 500, typed into Run.cpp):
-            //     link N ks l0 l1 shrinkSpeed shrinkStartTime [linkStartTime]
-            // Without it the time stays 500, so old conf files work unchanged.
-            // Old: if (tokens.size() != 7) {
+            // link N ks l0 l1 shrinkSpeed shrinkStartTime [linkStartTime]
             if (tokens.size() == 8) {
                 run->fiberLink_->linkStartTime_ = atof(tokens[7].c_str());
             }
@@ -711,7 +693,6 @@ int LoadConf(string filename, Run * run) {
             run->fiberLink_->shrinkSpeed_ = atof(tokens[5].c_str());
             run->fiberLink_->shrinkStartTime_ = atof(tokens[6].c_str());
             link_written = 1;
-            // CHANGED 2026-11: this print now also shows the link start time (last line).
             cout << "N: " << run->fiberLink_->N_
             << " link ks: " << run->fiberLink_->ks_
             << " l0: " << run->fiberLink_->l0_
@@ -757,9 +738,7 @@ int LoadConf(string filename, Run * run) {
             cout << "box: " << run->box_->size_[0] << " " << run->box_->size_[1] << " " << run->box_->size_[2] << " ";
             cout << "periodic boundary condition: " << run->box_->boundaryCondition_[0] << " " << run->box_->boundaryCondition_[1] << " " << run->box_->boundaryCondition_[2] << endl;
         }
-        // CHANGED 2026-11: two new, optional conf lines (without them nothing changes).
-        //   contact k range [spacing]  turns on the cell-fiber contact force (Energy/CellFiberContact)
-        //   linkrules python           Python decides the linkers (linkers.py); 'engine' = original rules
+        // contact k range [spacing]
         else if (tokens[0] == "contact" && (tokens.size() == 3 || tokens.size() == 4)) {
             run->cellFiberContact_->k_ = atof(tokens[1].c_str());
             run->cellFiberContact_->range_ = atof(tokens[2].c_str());
@@ -772,29 +751,28 @@ int LoadConf(string filename, Run * run) {
             cout << "cell-fiber contact: k " << run->cellFiberContact_->k_ << " range " << run->cellFiberContact_->range_
                  << " spacing " << run->cellFiberContact_->spacing_ << endl;
         }
-        // CHANGED 2026-11-25 (speed): optional 'contact_search grid|brute' (default grid). 'brute' is the
-        // original search over every surface triangle, kept to check that the grids give the same forces.
+        // contact_search grid|brute
         else if (tokens[0] == "contact_search" && tokens.size() == 2 && (tokens[1] == "grid" || tokens[1] == "brute")) {
             run->cellFiberContact_->bruteSearch_ = tokens[1] == "brute";
             cout << "cell-fiber contact search: " << tokens[1] << endl;
         }
-        // CHANGED 2026-11-24 (Tao Zhang's Rust TVM): 'face_center_forces exact|legacy' (default legacy).
+        // face_center_forces exact|legacy
         else if (tokens[0] == "face_center_forces" && tokens.size() == 2 &&
                  (tokens[1] == "exact" || tokens[1] == "legacy")) {
             run->exactFaceCenterForces_ = tokens[1] == "exact";
             cout << "face-center forces: " << tokens[1] << endl;
         }
-        // CHANGED 2026-11-24 (Tao Zhang's Rust TVM): 'validate_topology on|off' (default off).
+        // validate_topology on|off
         else if (tokens[0] == "validate_topology" && tokens.size() == 2 &&
                  (tokens[1] == "on" || tokens[1] == "off")) {
             run->validateTopology_ = tokens[1] == "on";
         }
+        // linkrules python|engine
         else if (tokens[0] == "linkrules" && tokens.size() == 2 && (tokens[1] == "python" || tokens[1] == "engine")) {
             run->linkRulesPython_ = (tokens[1] == "python");
             cout << "link rules: " << tokens[1] << endl;
         }
-        // CHANGED 2026-11-24: 'link_rest attach' = passive linkers (each linker's rest length is its own
-        // length when it attaches); 'link_rest fixed' (default) = every linker uses the link line's l0
+        // link_rest attach|fixed
         else if (tokens[0] == "link_rest" && tokens.size() == 2 && (tokens[1] == "attach" || tokens[1] == "fixed")) {
             run->fiberLink_->restAtAttach_ = (tokens[1] == "attach");
             cout << "linker rest length: " << (run->fiberLink_->restAtAttach_ ? "own length at attachment (passive)" : "fixed l0") << endl;
@@ -819,13 +797,9 @@ int LoadConf(string filename, Run * run) {
         exit(1);
     }
     run->dtr_ = hasReconnectInterval ? reconnectInterval : 10 * run->dt_;
-    // CHANGED 2026-11-24: default origin t_start + dt - dtr = the original schedule (a swap check right after the
-    // first step, then every dtr), so a conf without 'reconnect_origin' runs exactly as the original engine.
-    // run_growth.py always sets it (to the run's start time), so swap checks do not depend on restarts.
+    // by default the first reconnection check is after the first step
     run->reconnectOrigin_ = hasReconnectOrigin ? reconnectOrigin : run->t_start_ + run->dt_ - run->dtr_;
-    // CHANGED 2026-11-24: one noise stream per run (Tao's TVM). 'seed N' in conf makes it repeatable. Without
-    // it a seed is drawn at random, as the original drew fresh noise every step, so repeated runs still
-    // differ; the seed is printed so a run can be repeated. A rng.input file (restart) overrides both.
+    // without a seed line the seed is drawn at random, rng.input overrides it
     if (!hasSeed) {
         std::random_device device;
         unsigned long long seed = (static_cast<unsigned long long>(device()) << 32) ^ device();

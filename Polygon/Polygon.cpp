@@ -125,8 +125,7 @@ int Polygon::updateCenter() {
 
 void Polygon::centerWeightForceOnEdge(const Edge* edge, double perimeter, const double* force,
                                       double (&contribution)[3]) const {
-    // Perimeter-weighted face center Jacobian from Tao Zhang's Rust TVM
-    // (src/mechanics.rs at 1676eb89e3ca969fdfece7b0ee89dbd6d093a740, GPL-3.0-or-later).
+    // force on the edge from the derivative of the perimeter-weighted polygon center
     if (!(isfinite(perimeter) && perimeter > 0. &&
           isfinite(edge->length_) && edge->length_ > 0.)) {
         throw std::runtime_error("Degenerate face center geometry at polygon " + std::to_string(id_));
