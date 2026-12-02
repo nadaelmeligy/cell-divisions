@@ -41,10 +41,10 @@ public:
     long int nFormedLinks_;
     double shrinkSpeed_;
     double shrinkStartTime_;
-    double linkStartTime_;       // time at which links are created
-    bool restAtAttach_ = false;  // rest length of each link is its length when it attaches
-    double linkLength(Link *);   // distance between node and polygon center
-    double restLength(Link *);   // rest length of a link
+    double linkStartTime_;      // time at which links are created
+    bool restAtAttach_ = false; // rest length of each link is its length when it attaches
+    double linkLength(Link *);  // distance between node and polygon center
+    double restLength(Link *);  // rest length of a link
 
     explicit FiberLink(Run *);
 

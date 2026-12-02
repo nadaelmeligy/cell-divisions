@@ -43,29 +43,34 @@
 namespace {
 class ProposedSwap {
 public:
-    ProposedSwap(Run& run, std::vector<Cell*> cells, std::vector<Polygon*> faces)
-        : run_(run), vertices_(run.vertices_.size()), edges_(run.edges_.size()),
-          faces_(run.polygons_.size()), vertexId_(run.count_vertices_),
-          edgeId_(run.count_edges_), faceId_(run.count_polygons_) {
-        if (!run_.validateTopology_) return;
-        for (auto* cell : cells) {
+    ProposedSwap(Run & run, std::vector<Cell *> cells, std::vector<Polygon *> faces)
+        : run_(run), vertices_(run.vertices_.size()), edges_(run.edges_.size()), faces_(run.polygons_.size()),
+          vertexId_(run.count_vertices_), edgeId_(run.count_edges_), faceId_(run.count_polygons_) {
+        if (!run_.validateTopology_)
+            return;
+        for (auto * cell : cells) {
             oldCells_.emplace_back(cell, cell->polygons_);
             if (cell->type_ < 0)
                 includesExterior_ = true;
             else
                 oldVolume_ += MeshValidation::signedVolume(*cell, run_);
         }
-        for (auto* face : faces) {
+        for (auto * face : faces) {
             oldFaces_.emplace_back(face, face->edges_);
-            for (auto* edge : face->edges_) triangleCounts_.emplace(edge, edge->triangle_count_);
+            for (auto * edge : face->edges_)
+                triangleCounts_.emplace(edge, edge->triangle_count_);
         }
     }
 
     ~ProposedSwap() {
-        if (accepted_ || !run_.validateTopology_) return;
-        for (auto& item : oldCells_) item.first->polygons_.swap(item.second);
-        for (auto& item : oldFaces_) item.first->edges_.swap(item.second);
-        for (const auto& item : triangleCounts_) item.first->triangle_count_ = item.second;
+        if (accepted_ || !run_.validateTopology_)
+            return;
+        for (auto & item : oldCells_)
+            item.first->polygons_.swap(item.second);
+        for (auto & item : oldFaces_)
+            item.first->edges_.swap(item.second);
+        for (const auto & item : triangleCounts_)
+            item.first->triangle_count_ = item.second;
         while (run_.polygons_.size() > faces_) {
             delete run_.polygons_.back();
             run_.polygons_.pop_back();
@@ -83,43 +88,47 @@ public:
         run_.count_polygons_ = faceId_;
     }
 
-    bool accept(const char* transition, long id) {
+    bool accept(const char * transition, long id) {
         if (run_.validateTopology_) {
             try {
                 std::set<std::pair<long, long>> pairs;
                 for (size_t i = edges_; i < run_.edges_.size(); ++i) {
-                    const Edge& edge = *run_.edges_[i];
+                    const Edge & edge = *run_.edges_[i];
                     auto endpoints = std::minmax(edge.vertices_[0]->id_, edge.vertices_[1]->id_);
-                    if (!pairs.insert(endpoints).second || !(edge.length_ > 0.) || !std::isfinite(edge.length_))
+                    if (!pairs.insert(endpoints).second || !(edge.length_ > 0.) ||
+                        !std::isfinite(edge.length_))
                         throw std::runtime_error("duplicate or degenerate proposed edge");
                 }
 
                 double volume = 0.;
-                std::vector<std::pair<Cell*, MeshValidation::CellGeometry>> cells;
-                for (const auto& item : oldCells_) {
-                    if (item.first->type_ < 0) continue;
+                std::vector<std::pair<Cell *, MeshValidation::CellGeometry>> cells;
+                for (const auto & item : oldCells_) {
+                    if (item.first->type_ < 0)
+                        continue;
                     auto geometry = MeshValidation::proposedCell(*item.first, run_);
                     volume += geometry.volume;
                     cells.emplace_back(item.first, std::move(geometry));
                 }
-                if (!includesExterior_ && std::abs(volume - oldVolume_) > 1e-8 * std::max(1., std::abs(oldVolume_)))
+                if (!includesExterior_ &&
+                    std::abs(volume - oldVolume_) > 1e-8 * std::max(1., std::abs(oldVolume_)))
                     throw std::runtime_error("proposed cells do not conserve volume");
-                std::vector<std::pair<Polygon*, std::vector<Vertex*>>> loops;
-                for (const auto& item : oldFaces_)
+                std::vector<std::pair<Polygon *, std::vector<Vertex *>>> loops;
+                for (const auto & item : oldFaces_)
                     loops.emplace_back(item.first, MeshValidation::faceLoop(*item.first));
                 for (size_t i = faces_; i < run_.polygons_.size(); ++i) {
-                    auto* face = run_.polygons_[i];
+                    auto * face = run_.polygons_[i];
                     loops.emplace_back(face, MeshValidation::faceLoop(*face));
                 }
-                for (auto& item : loops) {
+                for (auto & item : loops) {
                     item.first->vertices_.swap(item.second);
                     item.first->updateCenter();
                 }
-                for (auto& item : cells) item.first->polygonDirections_.swap(item.second.directions);
-            } catch (const std::runtime_error& error) {
+                for (auto & item : cells)
+                    item.first->polygonDirections_.swap(item.second.directions);
+            } catch (const std::runtime_error & error) {
                 ++run_.reconnection_->rejectedProposals_;
                 run_.verboseReconnection_ << "Rejected " << transition << " at " << run_.simulation_time_
-                    << ", ID " << id << ": " << error.what() << '\n';
+                                          << ", ID " << id << ": " << error.what() << '\n';
                 return false;
             }
         }
@@ -127,21 +136,21 @@ public:
         return true;
     }
 
-    ProposedSwap(const ProposedSwap&) = delete;
-    ProposedSwap& operator=(const ProposedSwap&) = delete;
+    ProposedSwap(const ProposedSwap &) = delete;
+    ProposedSwap & operator=(const ProposedSwap &) = delete;
 
 private:
-    Run& run_;
+    Run & run_;
     size_t vertices_, edges_, faces_;
     long vertexId_, edgeId_, faceId_;
     bool accepted_ = false;
     bool includesExterior_ = false;
     double oldVolume_ = 0.;
-    std::vector<std::pair<Cell*, std::vector<Polygon*>>> oldCells_;
-    std::vector<std::pair<Polygon*, std::vector<Edge*>>> oldFaces_;
-    std::unordered_map<Edge*, int> triangleCounts_;
+    std::vector<std::pair<Cell *, std::vector<Polygon *>>> oldCells_;
+    std::vector<std::pair<Polygon *, std::vector<Edge *>>> oldFaces_;
+    std::unordered_map<Edge *, int> triangleCounts_;
 };
-}
+} // namespace
 
 using namespace std;
 
@@ -592,7 +601,8 @@ int Reconnection::I_H(Edge * edge) {
     p46->expand(e74);
     p46->expand(e96);
 
-    if (!proposal.accept("I->H", edge->id_)) return 1;
+    if (!proposal.accept("I->H", edge->id_))
+        return 1;
 
     // delete vertices 10 and 11
     run_->deleteVertex(v10);
@@ -798,11 +808,11 @@ int Reconnection::H_I(Polygon * polygon) {
     const auto topDirection = c123->polygonDirections_.find(polygon->id_);
     const auto bottomDirection = c456->polygonDirections_.find(polygon->id_);
     // check polygon 789 before the mesh is edited, skip the reconnection if validating
-    if (topDirection == c123->polygonDirections_.end() ||
-        bottomDirection == c456->polygonDirections_.end() ||
+    if (topDirection == c123->polygonDirections_.end() || bottomDirection == c456->polygonDirections_.end() ||
         topDirection->second == bottomDirection->second) {
         if (!run_->validateTopology_) {
-            printf("Reconnection Error: c123 %ld and c456 %ld have the same direction on polygon 789\n", c123->id_, c456->id_);
+            printf("Reconnection Error: c123 %ld and c456 %ld have the same direction on polygon 789\n",
+                   c123->id_, c456->id_);
             exit(1);
         }
         return 1;
@@ -943,7 +953,8 @@ int Reconnection::H_I(Polygon * polygon) {
         auto it = find(cell->polygons_.begin(), cell->polygons_.end(), polygon);
         cell->polygons_.erase(it);
     }
-    if (!proposal.accept("H->I", polygon->id_)) return 1;
+    if (!proposal.accept("H->I", polygon->id_))
+        return 1;
 
     // delete vertices 7, 8, 9
     run_->deleteVertex(v7);

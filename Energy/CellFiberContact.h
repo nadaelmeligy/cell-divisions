@@ -36,7 +36,7 @@ public:
     double maxDepth_; // points more than this far inside the organoid are ignored (fixed at 1.0)
     double energy_;   // contact energy of the last step: sum of 1/2 (k ds) overlap^2
     long int nContacts_;
-    bool bruteSearch_;  // search every triangle instead of using grids
+    bool bruteSearch_; // search every triangle instead of using grids
 
     explicit CellFiberContact(Run *);
     int updateForces();

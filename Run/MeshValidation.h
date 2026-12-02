@@ -40,11 +40,11 @@ struct CellGeometry {
     std::unordered_map<long, bool> directions;
     double volume;
 };
-std::vector<Vertex*> faceLoop(const Polygon& face);
-void topology(const Run& run);
-void positiveVolumes(const Run& run);
-double signedVolume(const Cell& cell, Run& run);
-CellGeometry proposedCell(const Cell& cell, Run& run);
-}
+std::vector<Vertex *> faceLoop(const Polygon & face);
+void topology(const Run & run);
+void positiveVolumes(const Run & run);
+double signedVolume(const Cell & cell, Run & run);
+CellGeometry proposedCell(const Cell & cell, Run & run);
+} // namespace MeshValidation
 
 #endif

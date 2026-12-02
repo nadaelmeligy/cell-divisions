@@ -52,7 +52,7 @@ public:
     int updateVertices();
     int updateCenter();
     // exact derivative of the polygon center
-    void centerWeightForceOnEdge(const Edge* edge, double perimeter, const double* force,
+    void centerWeightForceOnEdge(const Edge * edge, double perimeter, const double * force,
                                  double (&contribution)[3]) const;
     int updateArea();
     bool crossBoundary();

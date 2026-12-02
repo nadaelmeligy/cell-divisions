@@ -70,12 +70,12 @@ int main(int argc, char *argv[]) {
     }
     Run * run = new Run();
     try {
-        InitializeAll(spheroid_filename,ECM_filename,cellParameters_filename, run);
+        InitializeAll(spheroid_filename, ECM_filename, cellParameters_filename, run);
         run->updatePolygonVertices();
         // read links saved by the previous run
         run->loadLinks(links_filename);
         return run->start();
-    } catch (const std::exception& error) {
+    } catch (const std::exception & error) {
         cerr << "Simulation error: " << error.what() << endl;
         return 1;
     }
@@ -334,8 +334,8 @@ int InitializeAll(string spheroid_filename,string ECM_filename, string cellParam
     run->fiberLink_ = new FiberLink(run);
     // initialize cellFiberContact object
     run->cellFiberContact_ = new CellFiberContact(run);
-//    // initialize contact object
-//    run->contact_ = new Contact(run);
+    //    // initialize contact object
+    //    run->contact_ = new Contact(run);
     // initialize reconnection object
     run->reconnection_ = new Reconnection(run);
 
@@ -343,7 +343,8 @@ int InitializeAll(string spheroid_filename,string ECM_filename, string cellParam
     LoadCellParameters(cellParameters_filename, run);
 
     // update geometry and topology information
-    if (run->validateTopology_) MeshValidation::topology(*run);
+    if (run->validateTopology_)
+        MeshValidation::topology(*run);
     run->updateGeoinfo();
     run->updateVertexCells();
     run->updateEdgeCells();
@@ -519,7 +520,7 @@ int LoadConf(string filename, Run * run) {
         }
         // time between reconnection checks, and the time they count from
         else if ((tokens[0] == "dtr" || tokens[0] == "reconnect_origin") && tokens.size() == 2) {
-            char* tail;
+            char * tail;
             double value = strtod(tokens[1].c_str(), &tail);
             if (*tail || !isfinite(value)) {
                 cerr << "conf file error: invalid " << tokens[0] << endl;
@@ -542,12 +543,11 @@ int LoadConf(string filename, Run * run) {
             try {
                 run->rng_.seed(stoull(tokens[1]));
                 hasSeed = true;
-            } catch (const exception&) {
+            } catch (const exception &) {
                 cerr << "conf file error: invalid seed" << endl;
                 exit(1);
             }
-        }
-        else if (tokens[0] == "dump") {
+        } else if (tokens[0] == "dump") {
             if (tokens.size() != 3) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -563,8 +563,7 @@ int LoadConf(string filename, Run * run) {
                 dump_written = 1;
                 cout << "dump: " << tokens[1] << " " << run->dump_period_ << endl;
             }
-        }
-        else if (tokens[0] == "log") {
+        } else if (tokens[0] == "log") {
             if (tokens.size() != 2) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -576,8 +575,7 @@ int LoadConf(string filename, Run * run) {
             run->log_period_ = atof(tokens[1].c_str());
             log_screen_written = 1;
             cout << "log: " << run->log_period_ << endl;
-        }
-        else if (tokens[0] == "s0") {
+        } else if (tokens[0] == "s0") {
             if (tokens.size() != 3) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -595,8 +593,7 @@ int LoadConf(string filename, Run * run) {
             run->interface_->kL_ = atof(tokens[2].c_str());
             s0_written = 1;
             cout << "Average real cell s0: " << avg_s0 << " global kL: " << run->interface_->kL_ << endl;
-        }
-        else if (tokens[0] == "Lth") {
+        } else if (tokens[0] == "Lth") {
             if (tokens.size() != 2 && tokens.size() != 3) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -620,8 +617,7 @@ int LoadConf(string filename, Run * run) {
             }
             Lth_written = 1;
             cout << "Lth: " << run->reconnection_->Lth_ << " verbose: " << run->reconnection_->verbose_ << endl;
-        }
-        else if (tokens[0] == "T") {
+        } else if (tokens[0] == "T") {
             if (tokens.size() != 2) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -633,8 +629,7 @@ int LoadConf(string filename, Run * run) {
             run->temperature_ = atof(tokens[1].c_str());
             temperature_written = 1;
             cout << "temperature: " << run->temperature_ << endl;
-        }
-        else if (tokens[0] == "kv") {
+        } else if (tokens[0] == "kv") {
             if (tokens.size() != 2) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -651,8 +646,7 @@ int LoadConf(string filename, Run * run) {
             }
             kv_written = 1;
             cout << "Average real cell kv: " << avg_kv << endl;
-        }
-        else if (tokens[0] == "fiber") {
+        } else if (tokens[0] == "fiber") {
             // fiber ks l0 kb [bendForm]
             if (tokens.size() == 5) {
                 run->fiberElasticity_->bendForm_ = atoi(tokens[4].c_str());
@@ -670,10 +664,12 @@ int LoadConf(string filename, Run * run) {
             run->fiberElasticity_->l0_ = atof(tokens[2].c_str());
             run->fiberElasticity_->kb_ = atof(tokens[3].c_str());
             fiber_written = 1;
-            cout << "fiber ks: " << run->fiberElasticity_->ks_ << " l0: " << run->fiberElasticity_->l0_ << " kb: " << run->fiberElasticity_->kb_
-                 << " bend: " << (run->fiberElasticity_->bendForm_ == 1 ? "worm-like chain kb (1 + cos)" : "original 0.5 kb (1 + cos)^2") << endl;
-        }
-        else if (tokens[0] == "link") {
+            cout << "fiber ks: " << run->fiberElasticity_->ks_ << " l0: " << run->fiberElasticity_->l0_
+                 << " kb: " << run->fiberElasticity_->kb_ << " bend: "
+                 << (run->fiberElasticity_->bendForm_ == 1 ? "worm-like chain kb (1 + cos)"
+                                                           : "original 0.5 kb (1 + cos)^2")
+                 << endl;
+        } else if (tokens[0] == "link") {
             // link N ks l0 l1 shrinkSpeed shrinkStartTime [linkStartTime]
             if (tokens.size() == 8) {
                 run->fiberLink_->linkStartTime_ = atof(tokens[7].c_str());
@@ -693,15 +689,12 @@ int LoadConf(string filename, Run * run) {
             run->fiberLink_->shrinkSpeed_ = atof(tokens[5].c_str());
             run->fiberLink_->shrinkStartTime_ = atof(tokens[6].c_str());
             link_written = 1;
-            cout << "N: " << run->fiberLink_->N_
-            << " link ks: " << run->fiberLink_->ks_
-            << " l0: " << run->fiberLink_->l0_
-            << " l1: " << run->fiberLink_->l1_
-            << " shrink start time: " << run->fiberLink_->shrinkStartTime_
-            << " shrink speed: " << run->fiberLink_->shrinkSpeed_
-            << " link start time: " << run->fiberLink_->linkStartTime_ << endl;
-        }
-        else if (tokens[0] == "box") {
+            cout << "N: " << run->fiberLink_->N_ << " link ks: " << run->fiberLink_->ks_
+                 << " l0: " << run->fiberLink_->l0_ << " l1: " << run->fiberLink_->l1_
+                 << " shrink start time: " << run->fiberLink_->shrinkStartTime_
+                 << " shrink speed: " << run->fiberLink_->shrinkSpeed_
+                 << " link start time: " << run->fiberLink_->linkStartTime_ << endl;
+        } else if (tokens[0] == "box") {
             if (tokens.size() != 7) {
                 cerr << "conf file error: ";
                 for (int j = 0; j < tokens.size(); j++) {
@@ -742,17 +735,20 @@ int LoadConf(string filename, Run * run) {
         else if (tokens[0] == "contact" && (tokens.size() == 3 || tokens.size() == 4)) {
             run->cellFiberContact_->k_ = atof(tokens[1].c_str());
             run->cellFiberContact_->range_ = atof(tokens[2].c_str());
-            if (tokens.size() == 4) run->cellFiberContact_->spacing_ = atof(tokens[3].c_str());
+            if (tokens.size() == 4)
+                run->cellFiberContact_->spacing_ = atof(tokens[3].c_str());
             if (run->cellFiberContact_->k_ < 0. || run->cellFiberContact_->range_ <= 0. ||
                 run->cellFiberContact_->spacing_ < 0.01) {
-                cerr << "conf file error: contact k range [spacing] needs k >= 0, range > 0, spacing >= 0.01" << endl;
+                cerr << "conf file error: contact k range [spacing] needs k >= 0, range > 0, spacing >= 0.01"
+                     << endl;
                 exit(1);
             }
-            cout << "cell-fiber contact: k " << run->cellFiberContact_->k_ << " range " << run->cellFiberContact_->range_
-                 << " spacing " << run->cellFiberContact_->spacing_ << endl;
+            cout << "cell-fiber contact: k " << run->cellFiberContact_->k_ << " range "
+                 << run->cellFiberContact_->range_ << " spacing " << run->cellFiberContact_->spacing_ << endl;
         }
         // contact_search grid|brute
-        else if (tokens[0] == "contact_search" && tokens.size() == 2 && (tokens[1] == "grid" || tokens[1] == "brute")) {
+        else if (tokens[0] == "contact_search" && tokens.size() == 2 &&
+                 (tokens[1] == "grid" || tokens[1] == "brute")) {
             run->cellFiberContact_->bruteSearch_ = tokens[1] == "brute";
             cout << "cell-fiber contact search: " << tokens[1] << endl;
         }
@@ -768,16 +764,19 @@ int LoadConf(string filename, Run * run) {
             run->validateTopology_ = tokens[1] == "on";
         }
         // linkrules python|engine
-        else if (tokens[0] == "linkrules" && tokens.size() == 2 && (tokens[1] == "python" || tokens[1] == "engine")) {
+        else if (tokens[0] == "linkrules" && tokens.size() == 2 &&
+                 (tokens[1] == "python" || tokens[1] == "engine")) {
             run->linkRulesPython_ = (tokens[1] == "python");
             cout << "link rules: " << tokens[1] << endl;
         }
         // link_rest attach|fixed
-        else if (tokens[0] == "link_rest" && tokens.size() == 2 && (tokens[1] == "attach" || tokens[1] == "fixed")) {
+        else if (tokens[0] == "link_rest" && tokens.size() == 2 &&
+                 (tokens[1] == "attach" || tokens[1] == "fixed")) {
             run->fiberLink_->restAtAttach_ = (tokens[1] == "attach");
-            cout << "linker rest length: " << (run->fiberLink_->restAtAttach_ ? "own length at attachment (passive)" : "fixed l0") << endl;
-        }
-        else {
+            cout << "linker rest length: "
+                 << (run->fiberLink_->restAtAttach_ ? "own length at attachment (passive)" : "fixed l0")
+                 << endl;
+        } else {
             cerr << "conf file error: ";
             for (int j = 0; j < tokens.size(); j++) {
                 cerr << tokens[j] << " ";
@@ -806,11 +805,12 @@ int LoadConf(string filename, Run * run) {
         run->rng_.seed(seed);
         cout << "noise seed: " << seed << " (no 'seed' line in conf: drawn at random)" << endl;
     }
-    if (!isfinite(run->dt_) || run->dt_ <= 0. || !isfinite(run->t_start_) ||
-        !isfinite(run->t_end_) || run->t_end_ < run->t_start_ ||
-        !isfinite(run->dtr_) || run->dtr_ < run->dt_ || run->reconnectOrigin_ > run->t_start_ ||
+    if (!isfinite(run->dt_) || run->dt_ <= 0. || !isfinite(run->t_start_) || !isfinite(run->t_end_) ||
+        run->t_end_ < run->t_start_ || !isfinite(run->dtr_) || run->dtr_ < run->dt_ ||
+        run->reconnectOrigin_ > run->t_start_ ||
         !isfinite((run->t_end_ - run->reconnectOrigin_) / run->dtr_) ||
-        (run->t_end_ - run->reconnectOrigin_) / run->dtr_ >= static_cast<double>(numeric_limits<long>::max()) ||
+        (run->t_end_ - run->reconnectOrigin_) / run->dtr_ >=
+            static_cast<double>(numeric_limits<long>::max()) ||
         (run->t_end_ - run->t_start_) / run->dt_ >= static_cast<double>(numeric_limits<long>::max()) ||
         (dump_written && (!isfinite(run->dump_period_) || run->dump_period_ < run->dt_)) ||
         (log_screen_written && (!isfinite(run->log_period_) || run->log_period_ < run->dt_))) {

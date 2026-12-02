@@ -240,14 +240,14 @@ int Volume::updatePolygonForces(Cell *cell, Polygon *polygon) {
         sum_l += polygon->edges_[i]->length_;
     }
     for (int i = 0; i < polygon->edges_.size(); i++) {
-        Edge* edge = polygon->edges_[i];
+        Edge * edge = polygon->edges_[i];
         double weight = edge->length_ / sum_l;
         // exact derivative of the polygon center
         double correction[3];
         if (run_->exactFaceCenterForces_)
             polygon->centerWeightForceOnEdge(edge, sum_l, polygon->volumeForce_, correction);
         for (int k = 0; k < 2; k++) {
-            Vertex *vertex = edge->vertices_[k];
+            Vertex * vertex = edge->vertices_[k];
             //**EMPTY CELL CHECK**//
             if (cell->type_ == 0 && vertex->type_ >= 3) {
                 continue;

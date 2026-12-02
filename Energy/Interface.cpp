@@ -171,7 +171,7 @@ int Interface::updatePolygonForces(Polygon *polygon) {
         sum_l += polygon->edges_[i]->length_;
     }
     for (int i = 0; i < polygon->edges_.size(); i++) {
-        Edge* edge = polygon->edges_[i];
+        Edge * edge = polygon->edges_[i];
         double weight = edge->length_ / sum_l;
         // exact derivative of the polygon center, which also depends on the edge lengths
         double correction[3], emptyCorrection[3];
@@ -182,7 +182,7 @@ int Interface::updatePolygonForces(Polygon *polygon) {
                 polygon->centerWeightForceOnEdge(edge, sum_l, polygon->interfaceEmptyForce_, emptyCorrection);
         }
         for (int k = 0; k < 2; k++) {
-            Vertex *vertex = edge->vertices_[k];
+            Vertex * vertex = edge->vertices_[k];
             double sign = k == 0 ? -1. : 1.;
             //**EMPTY CELL CHECK**//
             if (polygon->type_ == 0) {
@@ -190,25 +190,29 @@ int Interface::updatePolygonForces(Polygon *polygon) {
                     for (int m = 0; m < 3; m++) {
                         vertex->interfaceForce_[m] =
                                 vertex->interfaceForce_[m] + 0.5 * weight * polygon->interfaceEmptyForce_[m];
-                        if (run_->exactFaceCenterForces_) vertex->interfaceForce_[m] += sign * emptyCorrection[m];
+                        if (run_->exactFaceCenterForces_)
+                            vertex->interfaceForce_[m] += sign * emptyCorrection[m];
                     }
                 }
             } else if (polygon->type_ == 2) {
                 for (int m = 0; m < 3; m++) {
                     vertex->interfaceForce_[m] += 0.5 * weight * polygon->interfaceForce_[m];
-                    if (run_->exactFaceCenterForces_) vertex->interfaceForce_[m] += sign * correction[m];
+                    if (run_->exactFaceCenterForces_)
+                        vertex->interfaceForce_[m] += sign * correction[m];
                 }
                 if (vertex->type_ < 3) {
                     for (int m = 0; m < 3; m++) {
                         vertex->interfaceForce_[m] =
                                 vertex->interfaceForce_[m] + 0.5 * weight * polygon->interfaceEmptyForce_[m];
-                        if (run_->exactFaceCenterForces_) vertex->interfaceForce_[m] += sign * emptyCorrection[m];
+                        if (run_->exactFaceCenterForces_)
+                            vertex->interfaceForce_[m] += sign * emptyCorrection[m];
                     }
                 }
             } else {
                 for (int m = 0; m < 3; m++) {
                     vertex->interfaceForce_[m] += 0.5 * weight * polygon->interfaceForce_[m];
-                    if (run_->exactFaceCenterForces_) vertex->interfaceForce_[m] += sign * correction[m];
+                    if (run_->exactFaceCenterForces_)
+                        vertex->interfaceForce_[m] += sign * correction[m];
                 }
             }
         }

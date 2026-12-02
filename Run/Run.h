@@ -76,7 +76,7 @@ class Run {
     FiberElasticity * fiberElasticity_;
     FiberLink * fiberLink_;
     CellFiberContact * cellFiberContact_;
-//    Contact * contact_;
+    //    Contact * contact_;
     Reconnection * reconnection_;
     Box * box_;
     std::stringstream verboseReconnection_;
@@ -112,11 +112,11 @@ class Run {
     int     updateGeoinfo();
     int     updateEmptyCells();
     int     updateVerticesVelocity();
-    int     updateVerticesPosition(double step);
+    int updateVerticesPosition(double step);
     int     updateNodesVelocity();
-    int     updateNodesPosition(double step);
+    int updateNodesPosition(double step);
     int     initializeLinks();
-    int     loadLinks(std::string filename);
+    int loadLinks(std::string filename);
     int     checkLinks();
     int     updateLinks();
     int     deleteVertex(Vertex *);

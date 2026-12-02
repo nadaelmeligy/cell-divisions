@@ -62,19 +62,20 @@ int Run::start() {
     long int simulation_time_counter = 0;
     double t_roundError = 0.01*dt_;
     // reconnection checks at reconnect_origin + k dtr, so restarts check at the same times
-    const double timeTolerance = min(t_roundError, 32. * numeric_limits<double>::epsilon() *
-                                     max(1., max(abs(t_start_), abs(t_end_))));
+    const double timeTolerance =
+        min(t_roundError, 32. * numeric_limits<double>::epsilon() * max(1., max(abs(t_start_), abs(t_end_))));
     const double sinceOrigin = t_start_ - reconnectOrigin_;
     count_reconnect_ = static_cast<long>(floor((sinceOrigin + timeTolerance) / dtr_)) + 1;
     // continue the random numbers and IDs of the previous run
     ifstream rngInput("rng.input");
     if (rngInput) {
-        if (!rng_.load(rngInput)) throw runtime_error("Invalid rng.input checkpoint");
+        if (!rng_.load(rngInput))
+            throw runtime_error("Invalid rng.input checkpoint");
         std::string marker;
         if (rngInput >> marker) {
             long vertex, edge, face;
-            if (marker != "next_ids" || !(rngInput >> vertex >> edge >> face) ||
-                vertex < 0 || edge < 0 || face < 0)
+            if (marker != "next_ids" || !(rngInput >> vertex >> edge >> face) || vertex < 0 || edge < 0 ||
+                face < 0)
                 throw runtime_error("Invalid next IDs in rng.input checkpoint");
             count_vertices_ = max(count_vertices_, vertex);
             count_edges_ = max(count_edges_, edge);
@@ -106,7 +107,8 @@ int Run::start() {
     double stepsToLink = (tLinkStart - t_start_) / dt_;
     if (!linkRulesPython_ && !linksLoaded_ && tLinkStart <= t_end_ + t_roundError &&
         (tLinkStart < t_start_ - t_roundError || fabs(stepsToLink - floor(stepsToLink + 0.5)) > 0.01)) {
-        printf("WARNING: link start time %g is not on a time step of this run (start %g, dt %g): no linkers will be created\n",
+        printf("WARNING: link start time %g is not on a time step of this run (start %g, dt %g): no linkers "
+               "will be created\n",
                tLinkStart, t_start_, dt_);
     }
     // stability of the contact force with explicit time steps
@@ -123,7 +125,8 @@ int Run::start() {
         updateGeoinfo();
         // update volumeForces
         volume_->updateForces();
-        if (validateTopology_) MeshValidation::positiveVolumes(*this);
+        if (validateTopology_)
+            MeshValidation::positiveVolumes(*this);
         // update interfaceForces
         interface_->updateForces();
         // update fiberForces
@@ -132,8 +135,8 @@ int Run::start() {
         fiberLink_->updateForces();
         // update contactForces between cells and fibers
         cellFiberContact_->updateForces();
-//        // update contactForces
-//        contact_->updateForces();
+        //        // update contactForces
+        //        contact_->updateForces();
 
         // update velocities
         updateVerticesVelocity();
@@ -141,10 +144,10 @@ int Run::start() {
 
         // create links at the link start time
         double tLink = fiberLink_->linkStartTime_;
-        if (!linkRulesPython_ && !linksLoaded_ && simulation_time_ > tLink - t_roundError && simulation_time_ < tLink + t_roundError) {
+        if (!linkRulesPython_ && !linksLoaded_ && simulation_time_ > tLink - t_roundError &&
+            simulation_time_ < tLink + t_roundError) {
             initializeLinks();
         }
-
 
         // log to screen
         if (finalFrame || simulation_time_ - t_start_ + timeTolerance >= count_log_ * log_period_) {
@@ -178,7 +181,8 @@ int Run::start() {
                 dumpCellShapeIndex();
                 dumpCellVolume();
 //                dumpReconnection();
-                if (dumpVtk_) dumpConfigurationVtk();
+                if (dumpVtk_)
+                    dumpConfigurationVtk();
                 dumpLinkInfo();
                 dumpSpheroidShape();
                 // dumpVertexForce();
@@ -188,7 +192,8 @@ int Run::start() {
             count_dump_++;
         }
 
-        if (finalFrame) break;
+        if (finalFrame)
+            break;
 
         // decrease the rest length of link spring from 2.0 to 0.2 in time interval 5000, every 200 time intervals.
         if (simulation_time_ > fiberLink_->shrinkStartTime_ - t_roundError  && fiberLink_->l0_ > fiberLink_->l1_) {
@@ -203,13 +208,18 @@ int Run::start() {
         double nextTime = min(nominalTime, t_end_);
         if (reconnection_->Lth_ > 0.) {
             const double reconnectTime = reconnectOrigin_ + count_reconnect_ * dtr_;
-            if (reconnectTime < nextTime - timeTolerance) nextTime = reconnectTime;
+            if (reconnectTime < nextTime - timeTolerance)
+                nextTime = reconnectTime;
         }
-        if (nextTime >= t_end_ - timeTolerance) nextTime = t_end_;
-        if (nextTime >= nominalTime - timeTolerance) ++stepIndex;
+        if (nextTime >= t_end_ - timeTolerance)
+            nextTime = t_end_;
+        if (nextTime >= nominalTime - timeTolerance)
+            ++stepIndex;
         double step = nextTime - simulation_time_;
-        if (step <= 0.) throw runtime_error("Time step cannot advance at this precision");
-        if (abs(step - dt_) <= timeTolerance) step = dt_;
+        if (step <= 0.)
+            throw runtime_error("Time step cannot advance at this precision");
+        if (abs(step - dt_) <= timeTolerance)
+            step = dt_;
         updateVerticesPosition(step);
         updateNodesPosition(step);
         simulation_time_ = nextTime;
@@ -221,8 +231,8 @@ int Run::start() {
                 if (linksLoaded_ || simulation_time_ > fiberLink_->linkStartTime_ + t_roundError)
                     checkLinks();
             }
-            count_reconnect_ = static_cast<long>(
-                floor((simulation_time_ - reconnectOrigin_ + timeTolerance) / dtr_)) + 1;
+            count_reconnect_ =
+                static_cast<long>(floor((simulation_time_ - reconnectOrigin_ + timeTolerance) / dtr_)) + 1;
         }
     }
 
@@ -232,26 +242,30 @@ int Run::start() {
 
     // save the random numbers and next IDs for the next run, and a short summary
     ofstream rngOutput("rng.output");
-    if (!rng_.save(rngOutput)) throw runtime_error("Could not write rng.output");
+    if (!rng_.save(rngOutput))
+        throw runtime_error("Could not write rng.output");
     rngOutput << "next_ids " << count_vertices_ << ' ' << count_edges_ << ' ' << count_polygons_ << '\n';
     rngOutput.close();
-    if (!rngOutput) throw runtime_error("Could not close rng.output");
+    if (!rngOutput)
+        throw runtime_error("Could not close rng.output");
     ofstream summary("run_summary.txt");
-    summary << setprecision(numeric_limits<double>::max_digits10)
-            << "final_time " << simulation_time_ << '\n'
+    summary << setprecision(numeric_limits<double>::max_digits10) << "final_time " << simulation_time_ << '\n'
             << "reconnection_sweeps " << reconnectSweeps_ << '\n'
             << "accepted_reconnection_proposals " << reconnection_->acceptedProposals_ << '\n'
             << "rejected_reconnection_proposals " << reconnection_->rejectedProposals_ << '\n';
-    if (!verboseReconnection_.str().empty()) dumpReconnection();
+    if (!verboseReconnection_.str().empty())
+        dumpReconnection();
     summary.close();
-    if (!summary) throw runtime_error("Could not write run_summary.txt");
+    if (!summary)
+        throw runtime_error("Could not write run_summary.txt");
     return 0;
 }
 
 int     Run::updateVerticesVelocity() {
     for (auto vertex : vertices_) {
         for (int m = 0; m < 3; m++) {
-            vertex->velocity_[m] = mu_ * (vertex->volumeForce_[m] + vertex->interfaceForce_[m] + vertex->linkForce_[m] + vertex->contactForce_[m]);
+            vertex->velocity_[m] = mu_ * (vertex->volumeForce_[m] + vertex->interfaceForce_[m] +
+                                          vertex->linkForce_[m] + vertex->contactForce_[m]);
         }
     }
     // remove drift velocity
@@ -290,13 +304,15 @@ int Run::updateVerticesPosition(double step) {
         for (int m = 0; m < 3; ++m) {
             if (vertex->type_ > 0) {
                 vertex->position_[m] = vertex->position_[m] + vertex->velocity_[m] * step +
-                    (noise && !vertex->pull_ ? noise * rng_.normal() : 0.);
+                                       (noise && !vertex->pull_ ? noise * rng_.normal() : 0.);
             } else {
                 double velocity = vertex->velocity_[m];
-                if (velocity * mediumStep > 0.1) velocity = 0.1 / mediumStep;
-                if (velocity * mediumStep < -0.1) velocity = -0.1 / mediumStep;
+                if (velocity * mediumStep > 0.1)
+                    velocity = 0.1 / mediumStep;
+                if (velocity * mediumStep < -0.1)
+                    velocity = -0.1 / mediumStep;
                 vertex->position_[m] = vertex->position_[m] + velocity * mediumStep +
-                    (mediumNoise ? mediumNoise * rng_.normal() : 0.);
+                                       (mediumNoise ? mediumNoise * rng_.normal() : 0.);
             }
         }
         box_->resetPosition(vertex->position_);
@@ -314,7 +330,7 @@ int     Run::updateNodesVelocity() {
     return 0;
 }
 
-int     Run::updateNodesPosition(double step) {
+int Run::updateNodesPosition(double step) {
     for (auto node : nodes_) {
         for (int m = 0; m < 3; m++) {
             node->position_[m] = node->position_[m] + node->velocity_[m] * step;
@@ -413,7 +429,7 @@ int     Run::initializeLinks() {
 
 // read links of a previous run ("PolygonID NodeID" per line, as in linkInfo.txt),
 // nodes whose polygon is not found are re-attached at the first checkLinks()
-int     Run::loadLinks(std::string filename) {
+int Run::loadLinks(std::string filename) {
     ifstream in(filename.c_str());
     if (!in.is_open()) {
         return 0;
@@ -440,22 +456,24 @@ int     Run::loadLinks(std::string filename) {
         istringstream iss(buffer);
         long int polygonID, nodeID;
         if (!(iss >> polygonID >> nodeID)) {
-            continue;  // header line ("PolygonID NodeID") or blank line
+            continue; // header line ("PolygonID NodeID") or blank line
         }
         // optional 3rd column: saved rest length
         double savedRest = -1.;
-        if (!(iss >> savedRest) || !(savedRest > 0.)) savedRest = -1.;
+        if (!(iss >> savedRest) || !(savedRest > 0.))
+            savedRest = -1.;
         auto nodeIt = nodeByID.find(nodeID);
         // with linkRulesPython_ a node may have several links
         if (nodeIt == nodeByID.end() || (nodeUsed[nodeID] && !linkRulesPython_)) {
-            nSkipped++;  // unknown ECM node, or a node that is already on another line
+            nSkipped++; // unknown ECM node, or a node that is already on another line
             continue;
         }
         nodeUsed[nodeID] = true;
         Node * node = nodeIt->second;
         auto polygonIt = polygonByID.find(polygonID);
-        bool ok = (polygonIt != polygonByID.end()) && polygonIt->second->type_ == 2 && !polygonIt->second->link_;
-        if (ok && !linkRulesPython_) {  // one link per cell
+        bool ok =
+            (polygonIt != polygonByID.end()) && polygonIt->second->type_ == 2 && !polygonIt->second->link_;
+        if (ok && !linkRulesPython_) { // one link per cell
             for (auto cell : polygonIt->second->cells_) {
                 if (cell->type_ > 0 && cell->link_) {
                     ok = false;
@@ -487,9 +505,9 @@ int     Run::loadLinks(std::string filename) {
     if (nRestored + nFree > 0) {
         linksLoaded_ = true;
     }
-    cout << "Restored " << nRestored << " cell-ECM links from " << filename
-         << " (" << nFree << " ECM nodes will be re-attached at the first link check, "
-         << nSkipped << " lines skipped)" << endl;
+    cout << "Restored " << nRestored << " cell-ECM links from " << filename << " (" << nFree
+         << " ECM nodes will be re-attached at the first link check, " << nSkipped << " lines skipped)"
+         << endl;
     return 0;
 }
 
@@ -923,7 +941,8 @@ Edge *  Run::addEdge(Vertex * v0, Vertex * v1) {
 string Run::dumpTag() const {
     ostringstream tag;
     const double integerTime = round(simulation_time_);
-    if (integerTime >= 0. && abs(simulation_time_ - integerTime) <=
+    if (integerTime >= 0. &&
+        abs(simulation_time_ - integerTime) <=
             min(0.01 * dt_, 32. * numeric_limits<double>::epsilon() * max(1., abs(simulation_time_)))) {
         tag << setw(7) << setfill('0') << fixed << setprecision(0) << integerTime;
     } else {
@@ -1054,9 +1073,9 @@ int Run::dumpConfigurationVtk() {
 
     out2.close();
     */
-    
+
     //////////////////////////////////////////////////////////////////////////////////////
-    // dump empty cells vtk: this is not so useful, so we comment out this 
+    // dump empty cells vtk: this is not so useful, so we comment out this
     /*
     stringstream filename1;
     filename1 << dumpTag() << ".empty.vtk";
@@ -1249,15 +1268,18 @@ int     Run::dumpLinkInfo(){
     // save rest lengths of passive links
     const bool saveRest = fiberLink_->restAtAttach_;
     Linkout << left << setw(12) <<"PolygonID";
-    Linkout << left << setw(12) <<"NodeID";
-    if (saveRest) Linkout << " RestLength";
+    Linkout << left << setw(12) << "NodeID";
+    if (saveRest)
+        Linkout << " RestLength";
     Linkout << endl;
 
     for (long int i = 0; i < links_.size(); i++) {
         Link * link = links_[i];
         Linkout << left << setw(12) << link->polygon_->id_;
         Linkout << left << setw(12) << link->node_->id_;
-        if (saveRest) Linkout << " " << setprecision(numeric_limits<double>::max_digits10) << fiberLink_->restLength(link);
+        if (saveRest)
+            Linkout << " " << setprecision(numeric_limits<double>::max_digits10)
+                    << fiberLink_->restLength(link);
         Linkout << endl;
     }
     return 0;
@@ -1439,9 +1461,12 @@ int     Run::dumpTopo() {
     out << endl;
     for (auto vertex : vertices_) {
         out << left << setw(6) << vertex->id_;
-        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10) << vertex->position_[0];
-        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10) << vertex->position_[1];
-        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10) << vertex->position_[2];
+        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10)
+            << vertex->position_[0];
+        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10)
+            << vertex->position_[1];
+        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10)
+            << vertex->position_[2];
         out << endl;
     }
 
@@ -1509,9 +1534,12 @@ int     Run::dumpECM()  {
     out << endl;
     for (auto node : nodes_) {
         out << left << setw(6) << node->id_;
-        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10) << node->position_[0];
-        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10) << node->position_[1];
-        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10) << node->position_[2];
+        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10)
+            << node->position_[0];
+        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10)
+            << node->position_[1];
+        out << " " << right << setw(12) << scientific << setprecision(numeric_limits<double>::max_digits10)
+            << node->position_[2];
         out << " " << right << setw(3) << int(node->link_);
         out << endl;
     }

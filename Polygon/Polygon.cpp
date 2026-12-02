@@ -123,20 +123,22 @@ int Polygon::updateCenter() {
     return 0;
 }
 
-void Polygon::centerWeightForceOnEdge(const Edge* edge, double perimeter, const double* force,
+void Polygon::centerWeightForceOnEdge(const Edge * edge, double perimeter, const double * force,
                                       double (&contribution)[3]) const {
     // force on the edge from the derivative of the perimeter-weighted polygon center
-    if (!(isfinite(perimeter) && perimeter > 0. &&
-          isfinite(edge->length_) && edge->length_ > 0.)) {
+    if (!(isfinite(perimeter) && perimeter > 0. && isfinite(edge->length_) && edge->length_ > 0.)) {
         throw std::runtime_error("Degenerate face center geometry at polygon " + std::to_string(id_));
     }
     double offset[3];
-    for (int m = 0; m < 3; ++m) offset[m] = edge->center_[m] - center_[m];
+    for (int m = 0; m < 3; ++m)
+        offset[m] = edge->center_[m] - center_[m];
     run_->box_->resetDistance(offset);
     double derivative = 0.;
-    for (int m = 0; m < 3; ++m) derivative += force[m] * offset[m];
+    for (int m = 0; m < 3; ++m)
+        derivative += force[m] * offset[m];
     derivative /= perimeter * edge->length_;
-    for (int m = 0; m < 3; ++m) contribution[m] = derivative * edge->vv_[m];
+    for (int m = 0; m < 3; ++m)
+        contribution[m] = derivative * edge->vv_[m];
 }
 
 int Polygon::updateArea() {

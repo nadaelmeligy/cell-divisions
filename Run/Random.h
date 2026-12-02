@@ -43,7 +43,9 @@ public:
         saved_ = 0.;
     }
 
-    std::mt19937_64& engine() { return engine_; }
+    std::mt19937_64 & engine() {
+        return engine_;
+    }
 
     double normal() {
         if (hasSaved_) {
@@ -53,7 +55,7 @@ public:
         for (;;) {
             double x = 2. * uniform() - 1.;
             double y = 2. * uniform() - 1.;
-            double r2 = x*x + y*y;
+            double r2 = x * x + y * y;
             if (r2 > 0. && r2 <= 1.) {
                 double factor = std::sqrt(-2. * std::log(r2) / r2);
                 saved_ = x * factor;
@@ -63,21 +65,22 @@ public:
         }
     }
 
-    bool save(std::ostream& out) const {
-        return bool(out << "tvm_rng_1\n" << engine_ << '\n' << hasSaved_ << ' '
-                        << std::setprecision(std::numeric_limits<double>::max_digits10) << saved_ << '\n');
+    bool save(std::ostream & out) const {
+        return bool(out << "tvm_rng_1\n"
+                        << engine_ << '\n'
+                        << hasSaved_ << ' ' << std::setprecision(std::numeric_limits<double>::max_digits10)
+                        << saved_ << '\n');
     }
 
-    bool load(std::istream& in) {
+    bool load(std::istream & in) {
         std::string version;
-        return bool(in >> version) && version == "tvm_rng_1" &&
-               bool(in >> engine_ >> hasSaved_ >> saved_) && std::isfinite(saved_);
+        return bool(in >> version) && version == "tvm_rng_1" && bool(in >> engine_ >> hasSaved_ >> saved_) &&
+               std::isfinite(saved_);
     }
 
 private:
     double uniform() {
-        return std::min(static_cast<double>(engine_()) / 18446744073709551616.0,
-                        std::nextafter(1., 0.));
+        return std::min(static_cast<double>(engine_()) / 18446744073709551616.0, std::nextafter(1., 0.));
     }
 
     std::mt19937_64 engine_;

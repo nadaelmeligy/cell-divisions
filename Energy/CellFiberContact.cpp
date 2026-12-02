@@ -37,69 +37,115 @@ using namespace std;
 
 namespace {
 struct Tri {
-    double c[3], a[3], b[3];   // polygon center and two neighboring vertices
-    double n[3];               // outward unit normal of this triangle
-    double reach2;             // squared search radius around c
+    double c[3], a[3], b[3]; // polygon center and two neighboring vertices
+    double n[3];             // outward unit normal of this triangle
+    double reach2;           // squared search radius around c
     Polygon * polygon;
     Vertex * va;
     Vertex * vb;
 };
 
-inline double dot3(const double * x, const double * y) { return x[0]*y[0] + x[1]*y[1] + x[2]*y[2]; }
+inline double dot3(const double * x, const double * y) {
+    return x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+}
 
 // does the ray o + s * dir (s > 0) cross triangle (p0, p1, p2)? (Moller-Trumbore)
-bool rayCrosses(const double * o, const double * dir, const double * p0, const double * p1, const double * p2) {
+bool rayCrosses(const double * o, const double * dir, const double * p0, const double * p1,
+                const double * p2) {
     double e1[3], e2[3], h[3], sv[3], q[3];
-    for (int m = 0; m < 3; m++) { e1[m] = p1[m] - p0[m]; e2[m] = p2[m] - p0[m]; }
-    h[0] = dir[1]*e2[2] - dir[2]*e2[1]; h[1] = dir[2]*e2[0] - dir[0]*e2[2]; h[2] = dir[0]*e2[1] - dir[1]*e2[0];
+    for (int m = 0; m < 3; m++) {
+        e1[m] = p1[m] - p0[m];
+        e2[m] = p2[m] - p0[m];
+    }
+    h[0] = dir[1] * e2[2] - dir[2] * e2[1];
+    h[1] = dir[2] * e2[0] - dir[0] * e2[2];
+    h[2] = dir[0] * e2[1] - dir[1] * e2[0];
     double a = dot3(e1, h);
-    if (fabs(a) < 1e-15) return false;
+    if (fabs(a) < 1e-15)
+        return false;
     double f = 1.0 / a;
-    for (int m = 0; m < 3; m++) sv[m] = o[m] - p0[m];
+    for (int m = 0; m < 3; m++)
+        sv[m] = o[m] - p0[m];
     double u = f * dot3(sv, h);
-    if (u < 0. || u > 1.) return false;
-    q[0] = sv[1]*e1[2] - sv[2]*e1[1]; q[1] = sv[2]*e1[0] - sv[0]*e1[2]; q[2] = sv[0]*e1[1] - sv[1]*e1[0];
+    if (u < 0. || u > 1.)
+        return false;
+    q[0] = sv[1] * e1[2] - sv[2] * e1[1];
+    q[1] = sv[2] * e1[0] - sv[0] * e1[2];
+    q[2] = sv[0] * e1[1] - sv[1] * e1[0];
     double v = f * dot3(dir, q);
-    if (v < 0. || u + v > 1.) return false;
+    if (v < 0. || u + v > 1.)
+        return false;
     return f * dot3(e2, q) > 1e-12;
 }
 
 // closest point q on triangle (p0, p1, p2) to x, with barycentric weights w (Ericson,
 // Real-Time Collision Detection, section 5.1.5)
-void closestOnTriangle(const double * x, const double * p0, const double * p1, const double * p2,
-                       double * q, double * w) {
+void closestOnTriangle(const double * x, const double * p0, const double * p1, const double * p2, double * q,
+                       double * w) {
     double ab[3], ac[3], ap[3];
-    for (int m = 0; m < 3; m++) { ab[m] = p1[m]-p0[m]; ac[m] = p2[m]-p0[m]; ap[m] = x[m]-p0[m]; }
+    for (int m = 0; m < 3; m++) {
+        ab[m] = p1[m] - p0[m];
+        ac[m] = p2[m] - p0[m];
+        ap[m] = x[m] - p0[m];
+    }
     double d1 = dot3(ab, ap), d2 = dot3(ac, ap);
-    if (d1 <= 0 && d2 <= 0) { w[0]=1; w[1]=0; w[2]=0; }
-    else {
-        double bp[3]; for (int m = 0; m < 3; m++) bp[m] = x[m]-p1[m];
+    if (d1 <= 0 && d2 <= 0) {
+        w[0] = 1;
+        w[1] = 0;
+        w[2] = 0;
+    } else {
+        double bp[3];
+        for (int m = 0; m < 3; m++)
+            bp[m] = x[m] - p1[m];
         double d3 = dot3(ab, bp), d4 = dot3(ac, bp);
-        if (d3 >= 0 && d4 <= d3) { w[0]=0; w[1]=1; w[2]=0; }
-        else {
-            double vc = d1*d4 - d3*d2;
-            if (vc <= 0 && d1 >= 0 && d3 <= 0) { double v = d1/(d1-d3); w[0]=1-v; w[1]=v; w[2]=0; }
-            else {
-                double cp[3]; for (int m = 0; m < 3; m++) cp[m] = x[m]-p2[m];
+        if (d3 >= 0 && d4 <= d3) {
+            w[0] = 0;
+            w[1] = 1;
+            w[2] = 0;
+        } else {
+            double vc = d1 * d4 - d3 * d2;
+            if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+                double v = d1 / (d1 - d3);
+                w[0] = 1 - v;
+                w[1] = v;
+                w[2] = 0;
+            } else {
+                double cp[3];
+                for (int m = 0; m < 3; m++)
+                    cp[m] = x[m] - p2[m];
                 double d5 = dot3(ab, cp), d6 = dot3(ac, cp);
-                if (d6 >= 0 && d5 <= d6) { w[0]=0; w[1]=0; w[2]=1; }
-                else {
-                    double vb = d5*d2 - d1*d6;
-                    if (vb <= 0 && d2 >= 0 && d6 <= 0) { double t = d2/(d2-d6); w[0]=1-t; w[1]=0; w[2]=t; }
-                    else {
-                        double va = d3*d6 - d5*d4;
-                        if (va <= 0 && (d4-d3) >= 0 && (d5-d6) >= 0) {
-                            double t = (d4-d3)/((d4-d3)+(d5-d6)); w[0]=0; w[1]=1-t; w[2]=t;
+                if (d6 >= 0 && d5 <= d6) {
+                    w[0] = 0;
+                    w[1] = 0;
+                    w[2] = 1;
+                } else {
+                    double vb = d5 * d2 - d1 * d6;
+                    if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+                        double t = d2 / (d2 - d6);
+                        w[0] = 1 - t;
+                        w[1] = 0;
+                        w[2] = t;
+                    } else {
+                        double va = d3 * d6 - d5 * d4;
+                        if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) {
+                            double t = (d4 - d3) / ((d4 - d3) + (d5 - d6));
+                            w[0] = 0;
+                            w[1] = 1 - t;
+                            w[2] = t;
                         } else {
-                            double den = 1.0/(va+vb+vc); double v = vb*den, t = vc*den;
-                            w[0]=1-v-t; w[1]=v; w[2]=t;
+                            double den = 1.0 / (va + vb + vc);
+                            double v = vb * den, t = vc * den;
+                            w[0] = 1 - v - t;
+                            w[1] = v;
+                            w[2] = t;
                         }
                     }
                 }
             }
         }
     }
-    for (int m = 0; m < 3; m++) q[m] = w[0]*p0[m] + w[1]*p1[m] + w[2]*p2[m];
+    for (int m = 0; m < 3; m++)
+        q[m] = w[0] * p0[m] + w[1] * p1[m] + w[2] * p2[m];
 }
 
 // ray directions of the inside/outside test
@@ -124,20 +170,30 @@ struct Grid2 {
     vector<int> off, idx;
 };
 
-void unit3(double * v) { double l = sqrt(dot3(v, v)); for (int m = 0; m < 3; m++) v[m] /= l; }
+void unit3(double * v) {
+    double l = sqrt(dot3(v, v));
+    for (int m = 0; m < 3; m++)
+        v[m] /= l;
+}
 void cross3(const double * a, const double * b, double * c) {
-    c[0] = a[1]*b[2] - a[2]*b[1]; c[1] = a[2]*b[0] - a[0]*b[2]; c[2] = a[0]*b[1] - a[1]*b[0];
+    c[0] = a[1] * b[2] - a[2] * b[1];
+    c[1] = a[2] * b[0] - a[0] * b[2];
+    c[2] = a[0] * b[1] - a[1] * b[0];
 }
 
 Grid2 buildRayGrid(const vector<Tri> & tris, const double * d) {
     Grid2 g;
     double axis[3] = {0., 0., 0.};
     int least = 0;
-    for (int m = 1; m < 3; m++) if (fabs(d[m]) < fabs(d[least])) least = m;
+    for (int m = 1; m < 3; m++)
+        if (fabs(d[m]) < fabs(d[least]))
+            least = m;
     axis[least] = 1.;
-    cross3(d, axis, g.e1); unit3(g.e1);
-    cross3(d, g.e1, g.e2); unit3(g.e2);
-    const double pad = 1e-9;   // far above the rounding of the projections (~1e-14 here)
+    cross3(d, axis, g.e1);
+    unit3(g.e1);
+    cross3(d, g.e1, g.e2);
+    unit3(g.e2);
+    const double pad = 1e-9; // far above the rounding of the projections (~1e-14 here)
     size_t nt = tris.size();
     vector<double> box(4 * nt);
     double lo[2] = {1e30, 1e30}, hi[2] = {-1e30, -1e30};
@@ -146,29 +202,48 @@ Grid2 buildRayGrid(const vector<Tri> & tris, const double * d) {
         double b[4] = {1e30, -1e30, 1e30, -1e30};
         for (int k = 0; k < 3; k++) {
             double u = dot3(p[k], g.e1), v = dot3(p[k], g.e2);
-            b[0] = min(b[0], u); b[1] = max(b[1], u); b[2] = min(b[2], v); b[3] = max(b[3], v);
+            b[0] = min(b[0], u);
+            b[1] = max(b[1], u);
+            b[2] = min(b[2], v);
+            b[3] = max(b[3], v);
         }
-        b[0] -= pad; b[1] += pad; b[2] -= pad; b[3] += pad;
-        for (int k = 0; k < 4; k++) box[4 * i + k] = b[k];
-        lo[0] = min(lo[0], b[0]); hi[0] = max(hi[0], b[1]); lo[1] = min(lo[1], b[2]); hi[1] = max(hi[1], b[3]);
+        b[0] -= pad;
+        b[1] += pad;
+        b[2] -= pad;
+        b[3] += pad;
+        for (int k = 0; k < 4; k++)
+            box[4 * i + k] = b[k];
+        lo[0] = min(lo[0], b[0]);
+        hi[0] = max(hi[0], b[1]);
+        lo[1] = min(lo[1], b[2]);
+        hi[1] = max(hi[1], b[3]);
     }
     g.h = 0.5;
-    for (int a = 0; a < 2; a++) { g.lo[a] = lo[a]; g.n[a] = (int)floor((hi[a] - lo[a]) / g.h) + 1; }
+    for (int a = 0; a < 2; a++) {
+        g.lo[a] = lo[a];
+        g.n[a] = (int)floor((hi[a] - lo[a]) / g.h) + 1;
+    }
     g.off.assign((size_t)g.n[0] * g.n[1] + 1, 0);
     for (int pass = 0; pass < 2; pass++) {
         if (pass == 1) {
-            for (size_t k = 1; k < g.off.size(); k++) g.off[k] += g.off[k - 1];
+            for (size_t k = 1; k < g.off.size(); k++)
+                g.off[k] += g.off[k - 1];
             g.idx.resize(g.off.back());
         }
         vector<int> fill(pass == 1 ? g.off.begin() : g.off.end(), g.off.end());
         for (size_t i = 0; i < nt; i++) {
-            int u0 = (int)floor((box[4*i] - g.lo[0]) / g.h), u1 = (int)floor((box[4*i+1] - g.lo[0]) / g.h);
-            int v0 = (int)floor((box[4*i+2] - g.lo[1]) / g.h), v1 = (int)floor((box[4*i+3] - g.lo[1]) / g.h);
-            for (int iu = u0; iu <= u1; iu++) for (int iv = v0; iv <= v1; iv++) {
-                size_t c = (size_t)iu * g.n[1] + iv;
-                if (pass == 0) g.off[c + 1]++;
-                else g.idx[fill[c]++] = (int)i;
-            }
+            int u0 = (int)floor((box[4 * i] - g.lo[0]) / g.h),
+                u1 = (int)floor((box[4 * i + 1] - g.lo[0]) / g.h);
+            int v0 = (int)floor((box[4 * i + 2] - g.lo[1]) / g.h),
+                v1 = (int)floor((box[4 * i + 3] - g.lo[1]) / g.h);
+            for (int iu = u0; iu <= u1; iu++)
+                for (int iv = v0; iv <= v1; iv++) {
+                    size_t c = (size_t)iu * g.n[1] + iv;
+                    if (pass == 0)
+                        g.off[c + 1]++;
+                    else
+                        g.idx[fill[c]++] = (int)i;
+                }
         }
     }
     return g;
@@ -177,7 +252,8 @@ Grid2 buildRayGrid(const vector<Tri> & tris, const double * d) {
 // number of triangles that the ray x + s d (s > 0) crosses, using the ray grid of d
 int countCrossings(const vector<Tri> & tris, const Grid2 & g, const double * x, const double * d) {
     int iu = (int)floor((dot3(x, g.e1) - g.lo[0]) / g.h), iv = (int)floor((dot3(x, g.e2) - g.lo[1]) / g.h);
-    if (iu < 0 || iu >= g.n[0] || iv < 0 || iv >= g.n[1]) return 0;   // no triangle's shadow is there
+    if (iu < 0 || iu >= g.n[0] || iv < 0 || iv >= g.n[1])
+        return 0; // no triangle's shadow is there
     size_t c = (size_t)iu * g.n[1] + iv;
     int crossings = 0;
     for (int k = g.off[c]; k < g.off[c + 1]; k++) {
@@ -186,7 +262,7 @@ int countCrossings(const vector<Tri> & tris, const Grid2 & g, const double * x, 
     }
     return crossings;
 }
-}  // namespace
+} // namespace
 
 CellFiberContact::CellFiberContact(Run * run) {
     run_ = run;
@@ -203,11 +279,16 @@ CellFiberContact::CellFiberContact(Run * run) {
 // range_ of the surface, or inside within maxDepth_, gets F = k ds overlap, shared by the two
 // fiber nodes, and the opposite force goes to the polygon vertices
 int CellFiberContact::updateForces() {
-    for (auto v : run_->vertices_) for (int m = 0; m < 3; m++) v->contactForce_[m] = 0.;
-    for (auto n : run_->nodes_) for (int m = 0; m < 3; m++) n->contactForce_[m] = 0.;
+    for (auto v : run_->vertices_)
+        for (int m = 0; m < 3; m++)
+            v->contactForce_[m] = 0.;
+    for (auto n : run_->nodes_)
+        for (int m = 0; m < 3; m++)
+            n->contactForce_[m] = 0.;
     energy_ = 0.;
     nContacts_ = 0;
-    if (k_ <= 0.) return 0;
+    if (k_ <= 0.)
+        return 0;
 
     double margin = max(range_, maxDepth_);
 
@@ -215,17 +296,26 @@ int CellFiberContact::updateForces() {
     vector<Tri> tris;
     double lo[3] = {1e30, 1e30, 1e30}, hi[3] = {-1e30, -1e30, -1e30};
     for (auto polygon : run_->polygons_) {
-        if (polygon->type_ != 2) continue;
+        if (polygon->type_ != 2)
+            continue;
         Cell * owner = NULL;
-        for (auto cell : polygon->cells_) if (cell->type_ > 0) owner = cell;
+        for (auto cell : polygon->cells_)
+            if (cell->type_ > 0)
+                owner = cell;
         size_t nv = polygon->vertices_.size();
-        if (owner == NULL || nv < 3) continue;
+        if (owner == NULL || nv < 3)
+            continue;
         bool outward = owner->polygonDirections_[polygon->id_];
         double reach = 0.;
         for (auto v : polygon->vertices_) {
-            double d[3]; for (int m = 0; m < 3; m++) d[m] = v->position_[m] - polygon->center_[m];
+            double d[3];
+            for (int m = 0; m < 3; m++)
+                d[m] = v->position_[m] - polygon->center_[m];
             reach = max(reach, sqrt(dot3(d, d)));
-            for (int m = 0; m < 3; m++) { lo[m] = min(lo[m], v->position_[m]); hi[m] = max(hi[m], v->position_[m]); }
+            for (int m = 0; m < 3; m++) {
+                lo[m] = min(lo[m], v->position_[m]);
+                hi[m] = max(hi[m], v->position_[m]);
+            }
         }
         for (size_t i = 0; i < nv; i++) {
             Tri t;
@@ -234,18 +324,26 @@ int CellFiberContact::updateForces() {
             t.vb = polygon->vertices_[(i + 1) % nv];
             double u[3], w[3];
             for (int m = 0; m < 3; m++) {
-                t.c[m] = polygon->center_[m]; t.a[m] = t.va->position_[m]; t.b[m] = t.vb->position_[m];
-                u[m] = t.a[m] - t.c[m]; w[m] = t.b[m] - t.c[m];
+                t.c[m] = polygon->center_[m];
+                t.a[m] = t.va->position_[m];
+                t.b[m] = t.vb->position_[m];
+                u[m] = t.a[m] - t.c[m];
+                w[m] = t.b[m] - t.c[m];
             }
-            t.n[0] = u[1]*w[2] - u[2]*w[1]; t.n[1] = u[2]*w[0] - u[0]*w[2]; t.n[2] = u[0]*w[1] - u[1]*w[0];
+            t.n[0] = u[1] * w[2] - u[2] * w[1];
+            t.n[1] = u[2] * w[0] - u[0] * w[2];
+            t.n[2] = u[0] * w[1] - u[1] * w[0];
             double ln = sqrt(dot3(t.n, t.n));
-            if (ln < 1e-14) continue;  // degenerate sliver: covered by its neighbors
-            for (int m = 0; m < 3; m++) t.n[m] = (outward ? 1. : -1.) * t.n[m] / ln;
+            if (ln < 1e-14)
+                continue; // degenerate sliver: covered by its neighbors
+            for (int m = 0; m < 3; m++)
+                t.n[m] = (outward ? 1. : -1.) * t.n[m] / ln;
             t.reach2 = (reach + margin) * (reach + margin);
             tris.push_back(t);
         }
     }
-    if (tris.empty()) return 0;
+    if (tris.empty())
+        return 0;
 
     // grids for the nearest-triangle search and the ray test
     Grid3 g3;
@@ -253,10 +351,14 @@ int CellFiberContact::updateForces() {
     double searchR = 0.;
     if (!bruteSearch_) {
         double reachMax2 = 0.;
-        for (const auto & t : tris) reachMax2 = max(reachMax2, t.reach2);
+        for (const auto & t : tris)
+            reachMax2 = max(reachMax2, t.reach2);
         searchR = sqrt(reachMax2) * (1. + 1e-12) + 1e-12;
         g3.h = max(0.25, 0.5 * searchR);
-        for (int m = 0; m < 3; m++) { g3.lo[m] = lo[m]; g3.n[m] = (int)floor((hi[m] - lo[m]) / g3.h) + 1; }
+        for (int m = 0; m < 3; m++) {
+            g3.lo[m] = lo[m];
+            g3.n[m] = (int)floor((hi[m] - lo[m]) / g3.h) + 1;
+        }
         size_t ncell = (size_t)g3.n[0] * g3.n[1] * g3.n[2];
         g3.off.assign(ncell + 1, 0);
         vector<int> cellOf(tris.size());
@@ -265,11 +367,14 @@ int CellFiberContact::updateForces() {
             cellOf[i] = (g3.cellIndex(c, 2) * g3.n[1] + g3.cellIndex(c, 1)) * g3.n[0] + g3.cellIndex(c, 0);
             g3.off[cellOf[i] + 1]++;
         }
-        for (size_t k = 1; k <= ncell; k++) g3.off[k] += g3.off[k - 1];
+        for (size_t k = 1; k <= ncell; k++)
+            g3.off[k] += g3.off[k - 1];
         g3.idx.resize(tris.size());
         vector<int> fill(g3.off.begin(), g3.off.end() - 1);
-        for (size_t i = 0; i < tris.size(); i++) g3.idx[fill[cellOf[i]]++] = (int)i;
-        for (int r = 0; r < 3; r++) g2[r] = buildRayGrid(tris, kRays[r]);
+        for (size_t i = 0; i < tris.size(); i++)
+            g3.idx[fill[cellOf[i]]++] = (int)i;
+        for (int r = 0; r < 3; r++)
+            g2[r] = buildRayGrid(tris, kRays[r]);
     }
 
     // 2. test points along every fiber segment near the organoid
@@ -277,35 +382,52 @@ int CellFiberContact::updateForces() {
         for (size_t s = 0; s + 1 < fiber->nodes_.size(); s++) {
             Node * n0 = fiber->nodes_[s];
             Node * n1 = fiber->nodes_[s + 1];
-            double d[3]; for (int m = 0; m < 3; m++) d[m] = n1->position_[m] - n0->position_[m];
+            double d[3];
+            for (int m = 0; m < 3; m++)
+                d[m] = n1->position_[m] - n0->position_[m];
             double L = sqrt(dot3(d, d));
-            if (L > 10.) continue;  // segment wraps the periodic box, far from the organoid
+            if (L > 10.)
+                continue; // segment wraps the periodic box, far from the organoid
             bool near = true;
             for (int m = 0; m < 3; m++) {
-                double a = min(n0->position_[m], n1->position_[m]), b = max(n0->position_[m], n1->position_[m]);
-                if (b < lo[m] - margin || a > hi[m] + margin) near = false;
+                double a = min(n0->position_[m], n1->position_[m]),
+                       b = max(n0->position_[m], n1->position_[m]);
+                if (b < lo[m] - margin || a > hi[m] + margin)
+                    near = false;
             }
-            if (!near) continue;
+            if (!near)
+                continue;
             int ns = max(1, (int)ceil(L / spacing_));
             double ds = L / ns;
             for (int k = 0; k < ns; k++) {
                 double w = (k + 0.5) / ns;
-                double x[3]; for (int m = 0; m < 3; m++) x[m] = n0->position_[m] + w * d[m];
+                double x[3];
+                for (int m = 0; m < 3; m++)
+                    x[m] = n0->position_[m] + w * d[m];
 
                 // 3. nearest surface point q
                 double best = 1e30, bq[3], bw[3];
                 const Tri * bt = NULL;
-                if (bruteSearch_) {   // every triangle
+                if (bruteSearch_) { // every triangle
                     for (const auto & t : tris) {
-                        double r[3]; for (int m = 0; m < 3; m++) r[m] = x[m] - t.c[m];
-                        if (dot3(r, r) > t.reach2) continue;
+                        double r[3];
+                        for (int m = 0; m < 3; m++)
+                            r[m] = x[m] - t.c[m];
+                        if (dot3(r, r) > t.reach2)
+                            continue;
                         double q[3], wt[3];
                         closestOnTriangle(x, t.c, t.a, t.b, q, wt);
-                        double dq[3]; for (int m = 0; m < 3; m++) dq[m] = x[m] - q[m];
+                        double dq[3];
+                        for (int m = 0; m < 3; m++)
+                            dq[m] = x[m] - q[m];
                         double dist = sqrt(dot3(dq, dq));
                         if (dist < best) {
-                            best = dist; bt = &t;
-                            for (int m = 0; m < 3; m++) { bq[m] = q[m]; bw[m] = wt[m]; }
+                            best = dist;
+                            bt = &t;
+                            for (int m = 0; m < 3; m++) {
+                                bq[m] = q[m];
+                                bw[m] = wt[m];
+                            }
                         }
                     }
                 } else {
@@ -316,38 +438,54 @@ int CellFiberContact::updateForces() {
                     for (int m = 0; m < 3; m++) {
                         int a = (int)floor((x[m] - searchR - g3.lo[m]) / g3.h);
                         int b = (int)floor((x[m] + searchR - g3.lo[m]) / g3.h);
-                        if (b < 0 || a >= g3.n[m]) none = true;
-                        c0[m] = max(a, 0); c1[m] = min(b, g3.n[m] - 1);
+                        if (b < 0 || a >= g3.n[m])
+                            none = true;
+                        c0[m] = max(a, 0);
+                        c1[m] = min(b, g3.n[m] - 1);
                     }
                     if (!none)
-                    for (int iz = c0[2]; iz <= c1[2]; iz++)
-                    for (int iy = c0[1]; iy <= c1[1]; iy++)
-                    for (int ix = c0[0]; ix <= c1[0]; ix++) {
-                        int cell = (iz * g3.n[1] + iy) * g3.n[0] + ix;
-                        for (int kk = g3.off[cell]; kk < g3.off[cell + 1]; kk++) {
-                            int i = g3.idx[kk];
-                            const Tri & t = tris[i];
-                            double r[3]; for (int m = 0; m < 3; m++) r[m] = x[m] - t.c[m];
-                            if (dot3(r, r) > t.reach2) continue;
-                            double q[3], wt[3];
-                            closestOnTriangle(x, t.c, t.a, t.b, q, wt);
-                            double dq[3]; for (int m = 0; m < 3; m++) dq[m] = x[m] - q[m];
-                            double dist = sqrt(dot3(dq, dq));
-                            if (dist < best || (dist == best && i < bi)) {
-                                best = dist; bi = i;
-                                for (int m = 0; m < 3; m++) { bq[m] = q[m]; bw[m] = wt[m]; }
-                            }
-                        }
-                    }
-                    if (bi >= 0) bt = &tris[bi];
+                        for (int iz = c0[2]; iz <= c1[2]; iz++)
+                            for (int iy = c0[1]; iy <= c1[1]; iy++)
+                                for (int ix = c0[0]; ix <= c1[0]; ix++) {
+                                    int cell = (iz * g3.n[1] + iy) * g3.n[0] + ix;
+                                    for (int kk = g3.off[cell]; kk < g3.off[cell + 1]; kk++) {
+                                        int i = g3.idx[kk];
+                                        const Tri & t = tris[i];
+                                        double r[3];
+                                        for (int m = 0; m < 3; m++)
+                                            r[m] = x[m] - t.c[m];
+                                        if (dot3(r, r) > t.reach2)
+                                            continue;
+                                        double q[3], wt[3];
+                                        closestOnTriangle(x, t.c, t.a, t.b, q, wt);
+                                        double dq[3];
+                                        for (int m = 0; m < 3; m++)
+                                            dq[m] = x[m] - q[m];
+                                        double dist = sqrt(dot3(dq, dq));
+                                        if (dist < best || (dist == best && i < bi)) {
+                                            best = dist;
+                                            bi = i;
+                                            for (int m = 0; m < 3; m++) {
+                                                bq[m] = q[m];
+                                                bw[m] = wt[m];
+                                            }
+                                        }
+                                    }
+                                }
+                    if (bi >= 0)
+                        bt = &tris[bi];
                 }
-                if (bt == NULL) continue;
+                if (bt == NULL)
+                    continue;
 
-                if (best >= margin) continue;  // too far to matter on either side
+                if (best >= margin)
+                    continue; // too far to matter on either side
 
                 // inside or outside? q inside a triangle: that triangle's normal decides (exact).
                 // q on an edge or a corner: ray crossings decide (majority of three fixed rays).
-                double dx[3]; for (int m = 0; m < 3; m++) dx[m] = x[m] - bq[m];
+                double dx[3];
+                for (int m = 0; m < 3; m++)
+                    dx[m] = x[m] - bq[m];
                 const double eps = 1e-9;
                 bool interior = bw[0] > eps && bw[1] > eps && bw[2] > eps;
                 bool outside;
@@ -357,8 +495,11 @@ int CellFiberContact::updateForces() {
                     int insideVotes = 0;
                     for (int r = 0; r < 3; r++) {
                         int crossings = 0;
-                        if (bruteSearch_) for (const auto & t : tris) crossings += rayCrosses(x, kRays[r], t.c, t.a, t.b);
-                        else crossings = countCrossings(tris, g2[r], x, kRays[r]);
+                        if (bruteSearch_)
+                            for (const auto & t : tris)
+                                crossings += rayCrosses(x, kRays[r], t.c, t.a, t.b);
+                        else
+                            crossings = countCrossings(tris, g2[r], x, kRays[r]);
                         insideVotes += crossings % 2;
                     }
                     outside = insideVotes < 2;
@@ -367,13 +508,17 @@ int CellFiberContact::updateForces() {
                 // 4. push the test point out
                 double overlap, dir[3];
                 if (outside) {
-                    if (best >= range_) continue;
+                    if (best >= range_)
+                        continue;
                     overlap = range_ - best;
-                    for (int m = 0; m < 3; m++) dir[m] = best > 1e-12 ? dx[m] / best : bt->n[m];
+                    for (int m = 0; m < 3; m++)
+                        dir[m] = best > 1e-12 ? dx[m] / best : bt->n[m];
                 } else {
-                    if (best > maxDepth_) continue;
+                    if (best > maxDepth_)
+                        continue;
                     overlap = range_ + best;
-                    for (int m = 0; m < 3; m++) dir[m] = best > 1e-12 ? -dx[m] / best : bt->n[m];
+                    for (int m = 0; m < 3; m++)
+                        dir[m] = best > 1e-12 ? -dx[m] / best : bt->n[m];
                 }
                 double stiffness = k_ * ds;
                 double Fabs = stiffness * overlap;
@@ -387,7 +532,8 @@ int CellFiberContact::updateForces() {
                     n0->contactForce_[m] += (1. - w) * F;
                     n1->contactForce_[m] += w * F;
                     double centreShare = -bw[0] * F / nCorners;
-                    for (auto v : bt->polygon->vertices_) v->contactForce_[m] += centreShare;
+                    for (auto v : bt->polygon->vertices_)
+                        v->contactForce_[m] += centreShare;
                     bt->va->contactForce_[m] -= bw[1] * F;
                     bt->vb->contactForce_[m] -= bw[2] * F;
                 }

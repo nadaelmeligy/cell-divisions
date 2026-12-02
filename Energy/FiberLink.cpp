@@ -123,13 +123,16 @@ int FiberLink::updateEnergy() {
 
 double FiberLink::linkLength(Link * link) {
     double dx[3];
-    for (int m = 0; m < 3; m++) dx[m] = link->node_->position_[m] - link->polygon_->center_[m];
+    for (int m = 0; m < 3; m++)
+        dx[m] = link->node_->position_[m] - link->polygon_->center_[m];
     run_->box_->resetDistance(dx);
     return sqrt(dx[0] * dx[0] + dx[1] * dx[1] + dx[2] * dx[2]);
 }
 
 double FiberLink::restLength(Link * link) {
-    if (!restAtAttach_) return l0_;
-    if (link->restLength_ < 0.) link->restLength_ = linkLength(link);
+    if (!restAtAttach_)
+        return l0_;
+    if (link->restLength_ < 0.)
+        link->restLength_ = linkLength(link);
     return link->restLength_;
 }
